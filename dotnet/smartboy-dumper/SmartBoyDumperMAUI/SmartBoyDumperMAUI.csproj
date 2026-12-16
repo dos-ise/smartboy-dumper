@@ -46,9 +46,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="CommunityToolkit.Maui" Version="15.0.1" />
-		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.0-rc.1.26451.6" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-rc.1.26425.128" />
+		<PackageReference Include="CommunityToolkit.Maui" Version="18.0.0" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
 		<PackageReference Include="UsbSerialForAndroid" Version="2.0.1" />
 		<PackageReference Include="Xamarin.AndroidX.DocumentFile" Version="1.1.0.4" />
 	</ItemGroup>
