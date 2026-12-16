@@ -11,10 +11,13 @@
 		<ApplicationTitle>SmartBoy Companion</ApplicationTitle>
 		<ApplicationId>com.dossoft.smartboydumpermaui</ApplicationId>
 
-		<ApplicationDisplayVersion>1.0.4</ApplicationDisplayVersion>
-		<ApplicationVersion>5</ApplicationVersion>
+		<ApplicationDisplayVersion>1.0.5</ApplicationDisplayVersion>
+		<ApplicationVersion>6</ApplicationVersion>
 
 		<WindowsPackageType>None</WindowsPackageType>
+
+		<!-- R8 shrinker/obfuscator: required for Google Play DEX code-optimization requirements -->
+		<AndroidLinkTool Condition="'$(Configuration)' == 'Release'">r8</AndroidLinkTool>
 
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
