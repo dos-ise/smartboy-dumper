@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="SmartBoyDumperMAUI.EmulatorPage"
+             BackgroundColor="#1A1D29">
+
+    <ContentPage.Resources>
+        <Style x:Key="PadButtonStyle" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#2A2F3C" />
+            <Setter Property="TextColor" Value="#E6F8DA" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="WidthRequest" Value="64" />
+            <Setter Property="HeightRequest" Value="56" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style x:Key="ActionButtonStyle" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#3A6FF7" />
+            <Setter Property="TextColor" Value="White" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="WidthRequest" Value="64" />
+            <Setter Property="HeightRequest" Value="56" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style x:Key="SystemButtonStyle" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#2A2F3C" />
+            <Setter Property="TextColor" Value="#9AA0B0" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14,6" />
+            <Setter Property="HeightRequest" Value="40" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="*,Auto" Padding="16,8,16,20">
+
+        <VerticalStackLayout Grid.Row="0" Spacing="12" VerticalOptions="Center">
+            <Border Stroke="#2A2F3C" StrokeThickness="2" BackgroundColor="#000000"
+                    StrokeShape="RoundRectangle 8" Padding="4"
+                    HorizontalOptions="Center">
+                <GraphicsView x:Name="Screen" WidthRequest="320" HeightRequest="288"
+                              HorizontalOptions="Center" VerticalOptions="Center" />
+            </Border>
+            <Label x:Name="StatusLabel" Text="Running" FontSize="12"
+                   TextColor="#9AA0B0" HorizontalOptions="Center" />
+        </VerticalStackLayout>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="18">
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <!-- D-Pad -->
+                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,Auto"
+                      ColumnDefinitions="Auto,Auto,Auto"
+                      HorizontalOptions="Center" VerticalOptions="Center" RowSpacing="4" ColumnSpacing="4">
+                    <Button x:Name="BtnUp" Grid.Row="0" Grid.Column="1" Text="▲"
+                            Style="{StaticResource PadButtonStyle}" />
+                    <Button x:Name="BtnLeft" Grid.Row="1" Grid.Column="0" Text="◀"
+                            Style="{StaticResource PadButtonStyle}" />
+                    <Button x:Name="BtnRight" Grid.Row="1" Grid.Column="2" Text="▶"
+                            Style="{StaticResource PadButtonStyle}" />
+                    <Button x:Name="BtnDown" Grid.Row="2" Grid.Column="1" Text="▼"
+                            Style="{StaticResource PadButtonStyle}" />
+                </Grid>
+
+                <!-- A / B -->
+                <VerticalStackLayout Grid.Column="1" HorizontalOptions="Center"
+                                     VerticalOptions="Center" Spacing="10">
+                    <HorizontalStackLayout Spacing="12" HorizontalOptions="Center">
+                        <Button x:Name="BtnB" Text="B" Style="{StaticResource ActionButtonStyle}" />
+                        <Button x:Name="BtnA" Text="A" Style="{StaticResource ActionButtonStyle}" />
+                    </HorizontalStackLayout>
+                    <Label Text="A / B" FontSize="11" TextColor="#9AA0B0"
+                           HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <HorizontalStackLayout Spacing="12" HorizontalOptions="Center">
+                <Button x:Name="BtnSelect" Text="Select" Style="{StaticResource SystemButtonStyle}" />
+                <Button x:Name="BtnStart" Text="Start" Style="{StaticResource SystemButtonStyle}" />
+            </HorizontalStackLayout>
+
+            <Button x:Name="PauseButton" Text="Pause" Style="{StaticResource SystemButtonStyle}"
+                    HorizontalOptions="Center" />
+        </VerticalStackLayout>
+
+    </Grid>
+
+</ContentPage>

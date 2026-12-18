@@ -1,0 +1,12 @@
+# R8 keep rules
+# androidx.startup.InitializationProvider is referenced in the merged AndroidManifest
+# but is stripped by R8 because it is not referenced from managed code.
+-keep class androidx.startup.** { *; }
+
+# AppCompat/AndroidX classes referenced only from XML layouts (e.g.
+# androidx.appcompat.widget.FitWindowsFrameLayout) are stripped by R8 and crash
+# the app at runtime. Keep all AndroidX/AppCompat classes.
+-keep class androidx.appcompat.** { *; }
+-keep class androidx.core.** { *; }
+-keep class androidx.activity.** { *; }
+-keep class androidx.fragment.** { *; }
