@@ -1,0 +1,148 @@
+using System.Threading;
+using CoreBoy;
+using CoreBoy.memory.cart;
+using CoreBoy.serial;
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Graphics.Platform;
+using GbButton = CoreBoy.controller.Button;
+
+namespace SmartBoyDumperMAUI
+{
+    public partial class EmulatorPage : ContentPage
+    {
+        private readonly string _romPath;
+        private MauiDisplay? _display;
+        private MauiController? _controller;
+        private MauiSoundOutput? _sound;
+        private Gameboy? _gameboy;
+        private CancellationTokenSource? _cts;
+        private readonly GameboyDrawable _drawable;
+        private bool _paused;
+
+        public EmulatorPage(string romPath)
+        {
+            InitializeComponent();
+            _romPath = romPath;
+            _drawable = new GameboyDrawable();
+            Screen.Drawable = _drawable;
+            WireControls();
+            PauseButton.Clicked += PauseButton_Clicked;
+        }
+
+        protected override void OnAppearing()
+        {
+            base.OnAppearing();
+            StartEmulator();
+        }
+
+        protected override void OnDisappearing()
+        {
+            StopEmulator();
+            base.OnDisappearing();
+        }
+
+        private void StartEmulator()
+        {
+            if (_gameboy != null)
+            {
+                return;
+            }
+
+            try
+            {
+                var options = new GameboyOptions(_romPath);
+                var cart = new Cartridge(options);
+                _display = new MauiDisplay();
+                _controller = new MauiController();
+                MauiController.Current = _controller;
+                _sound = new MauiSoundOutput();
+                var sound = _sound;
+                _gameboy = new Gameboy(options, cart, _display, _controller, sound, new NullSerialEndpoint());
+
+                _display.OnFrameProduced += OnFrameProduced;
+
+                _cts = new CancellationTokenSource();
+                var token = _cts.Token;
+
+                Task.Run(() => _display.Run(token), token);
+                Task.Run(() => _gameboy.Run(token), token);
+
+                Android.Util.Log.Info("SmartBoy", $"Emulator started: {_romPath}");
+                StatusLabel.Text = "Running";
+            }
+            catch (Exception ex)
+            {
+                StatusLabel.Text = $"Error: {ex.Message}";
+                _gameboy = null;
+            }
+        }
+
+        private void StopEmulator()
+        {
+            _cts?.Cancel();
+            _cts = null;
+
+            if (_display != null)
+            {
+                _display.OnFrameProduced -= OnFrameProduced;
+                _display = null;
+            }
+
+            MauiController.Current = null;
+            _controller = null;
+            _sound?.Stop();
+            _sound = null;
+            _gameboy = null;
+        }
+
+        private void OnFrameProduced(object sender, byte[] frameData)
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                try
+                {
+                    using var ms = new MemoryStream(frameData);
+                    var image = PlatformImage.FromStream(ms, ImageFormat.Bmp);
+                    _drawable.SetImage(image);
+                    Screen.Invalidate();
+                }
+                catch (Exception)
+                {
+                    // Ein fehlerhafter Frame darf den Emulator nicht stoppen.
+                }
+            });
+        }
+
+        private void PauseButton_Clicked(object? sender, EventArgs e)
+        {
+            if (_gameboy == null)
+            {
+                return;
+            }
+
+            _paused = !_paused;
+            _gameboy.Pause = _paused;
+            PauseButton.Text = _paused ? "Resume" : "Pause";
+            StatusLabel.Text = _paused ? "Paused" : "Running";
+        }
+
+        private void WireControls()
+        {
+            Wire(BtnUp, GbButton.Up);
+            Wire(BtnDown, GbButton.Down);
+            Wire(BtnLeft, GbButton.Left);
+            Wire(BtnRight, GbButton.Right);
+            Wire(BtnA, GbButton.A);
+            Wire(BtnB, GbButton.B);
+            Wire(BtnStart, GbButton.Start);
+            Wire(BtnSelect, GbButton.Select);
+        }
+
+        private void Wire(Button ui, GbButton gb)
+        {
+            ui.Pressed += (_, __) => _controller?.Press(gb);
+            ui.Released += (_, __) => _controller?.Release(gb);
+        }
+    }
+}

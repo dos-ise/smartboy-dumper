@@ -26,6 +26,19 @@ namespace SmartBoyDumperMAUI
             LoadOutputFolderPreference();
         }
 
+        protected override async void OnAppearing()
+        {
+            base.OnAppearing();
+
+            var romPath = MainActivity.PendingRomPath;
+            if (!string.IsNullOrEmpty(romPath) && File.Exists(romPath))
+            {
+                MainActivity.PendingRomPath = null;
+                Android.Util.Log.Info("SmartBoy", $"Auto-navigating to emulator: {romPath}");
+                await Navigation.PushAsync(new EmulatorPage(romPath));
+            }
+        }
+
         private void LoadOutputFolderPreference()
         {
             var saved = Preferences.Default.Get<string?>("output_folder_uri", null);
@@ -270,12 +283,15 @@ namespace SmartBoyDumperMAUI
             }
         }
 
-        private void PlayButton_Clicked(object sender, EventArgs e)
+        private async void PlayButton_Clicked(object sender, EventArgs e)
         {
-            var context = global::Android.App.Application.Context;
-            var preferred = Preferences.Default.Get<string?>("preferred_emulator", null);
+            if (string.IsNullOrEmpty(_lastResultPath) || !File.Exists(_lastResultPath))
+            {
+                await DisplayAlert("Play", "No ROM available to play.", "OK");
+                return;
+            }
 
-            EmulatorLauncher.TryOpenDirectly(context, preferred);
+            await Navigation.PushAsync(new EmulatorPage(_lastResultPath));
         }
 
         private async void ShowLastCrash_Clicked(object sender, EventArgs e)

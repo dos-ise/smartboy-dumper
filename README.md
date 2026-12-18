@@ -79,6 +79,18 @@ it is hard to imagine how something that is available for free can be stolen
 ```
 [as Hyperkin say themselves on their website](https://web.archive.org/web/20240226205048/http://retron5.in/node/3).
 
+## Game Boy Emulator
+
+The .NET MAUI app embeds the
+[CoreBoy](https://github.com/davidwhitney/CoreBoy) Game Boy emulator
+(see `dotnet/smartboy-dumper/CoreBoy/`) so dumped ROMs can be played directly
+on the device, without relying on an external emulator app. Save games are
+stored next to the ROM as `<name>.sav` in the raw SRAM format produced by the
+dumper. Audio output is not yet wired up.
+
+CoreBoy is licensed under the MIT License; see
+`dotnet/smartboy-dumper/CoreBoy/NOTICE.md`.
+
 ## License
 
 GNU GPL v3+

@@ -46,6 +46,7 @@
 
 	<ItemGroup Condition="$(TargetFramework.Contains('-android'))">
 		<AndroidResource Include="Platforms\Android\Resources\xml\device_filter.xml" />
+		<ProguardConfiguration Include="proguard-rules.txt" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -58,6 +59,7 @@
 
 	<ItemGroup>
 	  <ProjectReference Include="..\smartboy-dumper\smartboy-dumper.csproj" />
+	  <ProjectReference Include="..\CoreBoy\CoreBoy.csproj" />
 	</ItemGroup>
 
 </Project>
