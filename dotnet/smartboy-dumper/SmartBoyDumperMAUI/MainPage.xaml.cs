@@ -318,29 +318,6 @@ namespace SmartBoyDumperMAUI
             }
         }
 
-        private async void LoadSampleRomButton_Clicked(object sender, EventArgs e)
-        {
-            try
-            {
-                var romPath = Path.Combine(FileSystem.Current.AppDataDirectory, "Dumps", "examples.gb");
-                if (!File.Exists(romPath))
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(romPath)!);
-                    using (var src = await FileSystem.Current.OpenAppPackageFileAsync("examples.gb"))
-                    using (var dst = File.Create(romPath))
-                    {
-                        await src.CopyToAsync(dst);
-                    }
-                }
-
-                await Navigation.PushAsync(new EmulatorPage(romPath));
-            }
-            catch (Exception ex)
-            {
-                await DisplayAlert("Sample ROM", $"Could not load sample ROM: {ex.Message}", "OK");
-            }
-        }
-
         private async void ShowLastCrash_Clicked(object sender, EventArgs e)
         {
             var path = Path.Combine(FileSystem.Current.AppDataDirectory, "crash.txt");

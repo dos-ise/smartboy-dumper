@@ -39,8 +39,6 @@ packages/
 *.gb
 *.gbc
 *.bin
-# Sample ROM bundled with the app (checked in intentionally).
-!dotnet/smartboy-dumper/SmartBoyDumperMAUI/Resources/Raw/examples.gb
 
 # --- Logs ---
 *.log
