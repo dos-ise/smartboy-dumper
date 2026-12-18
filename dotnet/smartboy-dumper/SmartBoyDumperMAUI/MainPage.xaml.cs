@@ -281,43 +281,6 @@ namespace SmartBoyDumperMAUI
             await Navigation.PushAsync(new EmulatorPage(_lastResultPath));
         }
 
-        private async void OpenRomButton_Clicked(object sender, EventArgs e)
-        {
-            try
-            {
-                var result = await FilePicker.Default.PickAsync(new PickOptions
-                {
-                    PickerTitle = "Select a Game Boy ROM (.gb / .gbc)"
-                });
-
-                if (result == null)
-                {
-                    return;
-                }
-
-                // Kopiere die Datei in ein stabiles App-Verzeichnis, damit der
-                // Emulator (und der Batterie-Save) einen echten Dateipfad hat.
-                var destDir = Path.Combine(FileSystem.Current.AppDataDirectory, "Dumps");
-                Directory.CreateDirectory(destDir);
-                var fileName = string.IsNullOrEmpty(result.FileName)
-                    ? "rom.gb"
-                    : Path.GetFileName(result.FileName);
-                var destPath = Path.Combine(destDir, fileName);
-
-                using (var src = await result.OpenReadAsync())
-                using (var dst = File.Create(destPath))
-                {
-                    await src.CopyToAsync(dst);
-                }
-
-                await Navigation.PushAsync(new EmulatorPage(destPath));
-            }
-            catch (Exception ex)
-            {
-                await DisplayAlert("Open ROM", $"Could not open ROM: {ex.Message}", "OK");
-            }
-        }
-
         private async void ShowLastCrash_Clicked(object sender, EventArgs e)
         {
             var path = Path.Combine(FileSystem.Current.AppDataDirectory, "crash.txt");

@@ -2,14 +2,18 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="SmartBoyDumperMAUI.EmulatorPage"
-             BackgroundColor="#1A1D29">
+             BackgroundColor="#1A1D29"
+             NavigationPage.HasNavigationBar="False">
 
-    <Grid>
-        <GraphicsView x:Name="Screen" />
+    <Grid RowDefinitions="*,*">
+
+        <!-- Das Spielbild füllt die obere Hälfte des Screens; die untere
+             Hälfte wird vom Hyperkin SmartBoy physisch verdeckt. -->
+        <GraphicsView x:Name="Screen" Grid.Row="0" />
 
         <!-- Kleines Overlay für Pause und Status; nimmt keinen Platz weg,
-             damit das Spielbild den ganzen sichtbaren Bereich füllt. -->
-        <VerticalStackLayout VerticalOptions="Start" HorizontalOptions="End"
+             damit das Spielbild den oberen sichtbaren Bereich füllt. -->
+        <VerticalStackLayout Grid.Row="0" VerticalOptions="Start" HorizontalOptions="End"
                              Margin="12" Spacing="8">
             <Button x:Name="PauseButton" Text="Pause"
                     BackgroundColor="#80000000" TextColor="White"
@@ -18,6 +22,7 @@
             <Label x:Name="StatusLabel" Text="Running" FontSize="11"
                    TextColor="#9AA0B0" HorizontalOptions="End" />
         </VerticalStackLayout>
+
     </Grid>
 
 </ContentPage>

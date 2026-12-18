@@ -116,10 +116,6 @@
                 Style="{StaticResource PrimaryButtonStyle}"
                 Clicked="ActionButton_Clicked" />
 
-        <Button x:Name="OpenRomButton" Text="Open ROM"
-                Style="{StaticResource SecondaryButtonStyle}"
-                Clicked="OpenRomButton_Clicked" />
-
         <Border x:Name="ErrorCard" Style="{StaticResource CardStyle}"
                 IsVisible="False" BackgroundColor="#FDEEEE" Padding="12">
             <Label x:Name="ErrorLabel" TextColor="#E5484D" FontSize="13"
