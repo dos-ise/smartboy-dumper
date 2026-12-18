@@ -68,6 +68,7 @@ namespace SmartBoyDumperMAUI
                 Task.Run(() => _display.Run(token), token);
                 Task.Run(() => _gameboy.Run(token), token);
 
+                Android.Util.Log.Info("SmartBoy", $"Emulator started: {_romPath}");
                 StatusLabel.Text = "Running";
             }
             catch (Exception ex)

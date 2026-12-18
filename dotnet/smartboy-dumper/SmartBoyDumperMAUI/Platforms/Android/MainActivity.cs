@@ -2,6 +2,7 @@
 using Android.Content;
 using Android.Content.PM;
 using Android.Hardware.Usb;
+using Android.OS;
 using Android.Views;
 using SmartBoyDumperMAUI.Platforms.Android;
 using GbButton = CoreBoy.controller.Button;
@@ -13,6 +14,19 @@ namespace SmartBoyDumperMAUI;
 [MetaData(UsbManager.ActionUsbDeviceAttached, Resource = "@xml/device_filter")]
 public class MainActivity : MauiAppCompatActivity
 {
+    // Wenn die App über einen Intent mit dem Extra "rom_path" gestartet wird
+    // (z.B. zum Testen einer ROM), merken wir uns den Pfad hier, damit die
+    // MainPage ihn beim Erscheinen laden kann.
+    public static string? PendingRomPath { get; set; }
+
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        // Vor base.OnCreate setzen, damit die MainPage.OnAppearing den Pfad
+        // schon vorfindet (MAUI erstellt die Page innerhalb von base.OnCreate).
+        PendingRomPath = Intent?.GetStringExtra("rom_path");
+        base.OnCreate(savedInstanceState);
+    }
+
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
