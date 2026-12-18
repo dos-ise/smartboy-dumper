@@ -13,7 +13,11 @@ namespace SmartBoyDumperMAUI
     {
         private const int SampleRate = 44100;
         private static readonly double DownsampleRatio = (double)Gameboy.TicksPerSec / SampleRate;
-        private const int MaxBufferedFrames = SampleRate; // ~1 Sekunde Puffer
+        // ~200ms Puffer: groß genug, um die Burst-Produktion des Emulators
+        // (gekoppelt an den 60-FPS-Display-Refresh) abzufedern.
+        private const int MaxBufferedFrames = SampleRate / 5;
+        // AudioTrack-interner Puffer ebenfalls ~200ms (1 Frame = 4 Bytes).
+        private const int AudioTrackBufferFrames = SampleRate / 5;
 
         private BlockingCollection<short[]>? _frames;
         private AudioTrack? _track;
@@ -39,7 +43,9 @@ namespace SmartBoyDumperMAUI
                     minBuffer = 4096;
                 }
 
-                _track = new AudioTrack(Android.Media.Stream.Music, SampleRate, ChannelConfiguration.Stereo, Encoding.Pcm16bit, minBuffer, AudioTrackMode.Stream);
+                var bufferBytes = Math.Max(minBuffer, AudioTrackBufferFrames * 4);
+
+                _track = new AudioTrack(Android.Media.Stream.Music, SampleRate, ChannelConfiguration.Stereo, Encoding.Pcm16bit, bufferBytes, AudioTrackMode.Stream);
                 _track.Play();
 
                 _audioThread = new Thread(() => AudioLoop(frames)) { IsBackground = true, Name = "SmartBoyAudio" };
@@ -125,24 +131,39 @@ namespace SmartBoyDumperMAUI
 
         private void AudioLoop(BlockingCollection<short[]> frames)
         {
-            var buffer = new short[2048];
+            // Kleine Batches (256 Frames) plus sofortiges Flushen von
+            // Teilbatches, wenn der Emulator gerade keine Frames liefert
+            // (er ist an den Display-Refresh gekoppelt und produziert in
+            // Bursts). Ohne das Flushen würde der AudioTrack unterlaufen.
+            var buffer = new short[512];
             var n = 0;
             try
             {
-                foreach (var frame in frames.GetConsumingEnumerable())
+                while (true)
                 {
-                    buffer[n++] = frame[0];
-                    buffer[n++] = frame[1];
-                    if (n >= buffer.Length)
+                    if (frames.TryTake(out var frame, 20))
                     {
-                        _track?.Write(buffer, 0, n);
-                        n = 0;
+                        buffer[n++] = frame[0];
+                        buffer[n++] = frame[1];
+                        if (n >= buffer.Length)
+                        {
+                            _track?.Write(buffer, 0, n);
+                            n = 0;
+                        }
                     }
-                }
+                    else
+                    {
+                        if (n > 0)
+                        {
+                            _track?.Write(buffer, 0, n);
+                            n = 0;
+                        }
 
-                if (n > 0)
-                {
-                    _track?.Write(buffer, 0, n);
+                        if (frames.IsCompleted)
+                        {
+                            break;
+                        }
+                    }
                 }
             }
             catch (Exception ex)
