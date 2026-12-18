@@ -20,30 +20,32 @@ public class MainActivity : MauiAppCompatActivity
     }
 
     // Der Hyperkin SmartBoy wird als "NES PC Game Pad" HID-Controller erkannt.
-    // Seine physischen Tasten kommen als Android-KeyEvents an und werden hier
-    // an den aktuell laufenden Emulator-Controller weitergereicht.
-    public override bool OnKeyDown(Keycode keyCode, KeyEvent? e)
+    // Seine physischen Tasten kommen als Android-KeyEvents an. Wir fangen sie
+    // hier in DispatchKeyEvent ab, BEVOR das Android-Focus-System sie für die
+    // UI-Navigation (Menü/Dateiauswahl) konsumiert, und reichen sie an den
+    // laufenden Emulator-Controller weiter.
+    public override bool DispatchKeyEvent(KeyEvent? e)
     {
-        var button = MapSmartBoyKey(keyCode);
-        if (button != null && MauiController.Current != null)
+        if (e != null && MauiController.Current != null)
         {
-            MauiController.Current.Press(button);
-            return true;
+            Android.Util.Log.Info("SmartBoy", $"Key: {e.Action} {e.KeyCode} repeat={e.RepeatCount}");
+
+            var button = MapSmartBoyKey(e.KeyCode);
+            if (button != null)
+            {
+                if (e.Action == KeyEventActions.Down)
+                {
+                    MauiController.Current.Press(button);
+                }
+                else if (e.Action == KeyEventActions.Up)
+                {
+                    MauiController.Current.Release(button);
+                }
+                return true;
+            }
         }
 
-        return base.OnKeyDown(keyCode, e);
-    }
-
-    public override bool OnKeyUp(Keycode keyCode, KeyEvent? e)
-    {
-        var button = MapSmartBoyKey(keyCode);
-        if (button != null && MauiController.Current != null)
-        {
-            MauiController.Current.Release(button);
-            return true;
-        }
-
-        return base.OnKeyUp(keyCode, e);
+        return base.DispatchKeyEvent(e);
     }
 
     private static GbButton? MapSmartBoyKey(Keycode keyCode)
@@ -62,9 +64,7 @@ public class MainActivity : MauiAppCompatActivity
             case Keycode.ButtonZ: return GbButton.Select;
             case Keycode.ButtonL1: return GbButton.Select;
             case Keycode.ButtonR1: return GbButton.Start;
-            default:
-                Android.Util.Log.Info("SmartBoy", $"Unmapped key: {keyCode}");
-                return null;
+            default: return null;
         }
     }
 }

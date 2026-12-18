@@ -5,6 +5,7 @@ using CoreBoy.serial;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Graphics.Platform;
+using GbButton = CoreBoy.controller.Button;
 
 namespace SmartBoyDumperMAUI
 {
@@ -24,6 +25,7 @@ namespace SmartBoyDumperMAUI
             _romPath = romPath;
             _drawable = new GameboyDrawable();
             Screen.Drawable = _drawable;
+            WireControls();
             PauseButton.Clicked += PauseButton_Clicked;
         }
 
@@ -118,6 +120,24 @@ namespace SmartBoyDumperMAUI
             _gameboy.Pause = _paused;
             PauseButton.Text = _paused ? "Resume" : "Pause";
             StatusLabel.Text = _paused ? "Paused" : "Running";
+        }
+
+        private void WireControls()
+        {
+            Wire(BtnUp, GbButton.Up);
+            Wire(BtnDown, GbButton.Down);
+            Wire(BtnLeft, GbButton.Left);
+            Wire(BtnRight, GbButton.Right);
+            Wire(BtnA, GbButton.A);
+            Wire(BtnB, GbButton.B);
+            Wire(BtnStart, GbButton.Start);
+            Wire(BtnSelect, GbButton.Select);
+        }
+
+        private void Wire(Button ui, GbButton gb)
+        {
+            ui.Pressed += (_, __) => _controller?.Press(gb);
+            ui.Released += (_, __) => _controller?.Release(gb);
         }
     }
 }
