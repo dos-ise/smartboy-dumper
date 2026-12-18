@@ -78,8 +78,8 @@ public class MainActivity : MauiAppCompatActivity
             case Keycode.DpadDown: return GbButton.Down;
             case Keycode.DpadLeft: return GbButton.Left;
             case Keycode.DpadRight: return GbButton.Right;
-            case Keycode.Button1: return GbButton.Select;
-            case Keycode.Button2: return GbButton.A;
+            case Keycode.Button1: return GbButton.A;
+            case Keycode.Button2: return GbButton.Select;
             case Keycode.Button3: return GbButton.Start;
             case Keycode.Button4: return GbButton.B;
             default: return null;
