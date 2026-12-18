@@ -14,6 +14,7 @@ namespace SmartBoyDumperMAUI
         private readonly string _romPath;
         private MauiDisplay? _display;
         private MauiController? _controller;
+        private MauiSoundOutput? _sound;
         private Gameboy? _gameboy;
         private CancellationTokenSource? _cts;
         private readonly GameboyDrawable _drawable;
@@ -55,7 +56,8 @@ namespace SmartBoyDumperMAUI
                 _display = new MauiDisplay();
                 _controller = new MauiController();
                 MauiController.Current = _controller;
-                var sound = new MauiSoundOutput();
+                _sound = new MauiSoundOutput();
+                var sound = _sound;
                 _gameboy = new Gameboy(options, cart, _display, _controller, sound, new NullSerialEndpoint());
 
                 _display.OnFrameProduced += OnFrameProduced;
@@ -88,6 +90,8 @@ namespace SmartBoyDumperMAUI
 
             MauiController.Current = null;
             _controller = null;
+            _sound?.Stop();
+            _sound = null;
             _gameboy = null;
         }
 
