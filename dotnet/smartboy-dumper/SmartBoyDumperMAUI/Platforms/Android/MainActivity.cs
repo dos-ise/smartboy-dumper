@@ -44,6 +44,14 @@ public class MainActivity : MauiAppCompatActivity
         {
             Android.Util.Log.Info("SmartBoy", $"Key: {e.Action} {e.KeyCode} repeat={e.RepeatCount}");
 
+            // Der SmartBoy sendet zusammen mit den Gesichtstasten ein
+            // "DpadCenter"-Geister-Event. Dieses konsumieren, ohne etwas zu
+            // tun, damit es nicht an das Android-Focus-System fällt.
+            if (e.KeyCode == Keycode.DpadCenter)
+            {
+                return true;
+            }
+
             var button = MapSmartBoyKey(e.KeyCode);
             if (button != null)
             {
@@ -70,14 +78,10 @@ public class MainActivity : MauiAppCompatActivity
             case Keycode.DpadDown: return GbButton.Down;
             case Keycode.DpadLeft: return GbButton.Left;
             case Keycode.DpadRight: return GbButton.Right;
-            case Keycode.ButtonA: return GbButton.A;
-            case Keycode.ButtonB: return GbButton.B;
-            case Keycode.ButtonC: return GbButton.Select;
-            case Keycode.ButtonX: return GbButton.Start;
-            case Keycode.ButtonY: return GbButton.Start;
-            case Keycode.ButtonZ: return GbButton.Select;
-            case Keycode.ButtonL1: return GbButton.Select;
-            case Keycode.ButtonR1: return GbButton.Start;
+            case Keycode.Button1: return GbButton.Select;
+            case Keycode.Button2: return GbButton.A;
+            case Keycode.Button3: return GbButton.Start;
+            case Keycode.Button4: return GbButton.B;
             default: return null;
         }
     }
