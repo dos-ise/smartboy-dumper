@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Text;
 using System.Collections.Generic;
+using System.Security.Cryptography;
 
 namespace smartboy_dumper
 {
@@ -164,6 +165,9 @@ namespace smartboy_dumper
 
         // --- ROM-Dump ------------------------------------------------------
 
+        internal static bool HasSameRomContent(Stream candidate, byte[] romHash) =>
+            CryptographicOperations.FixedTimeEquals(SHA256.HashData(candidate), romHash);
+
         private static string? CreateFilename(string romName, byte[] buf)
         {
             if (buf.Length < GbMagicOffset + GbMagic.Length)
@@ -177,6 +181,35 @@ namespace smartboy_dumper
 
             var safeName = string.Join("_", romName.Trim().Split(Path.GetInvalidFileNameChars()));
             return isGbc ? $"{safeName}.gbc" : $"{safeName}.gb";
+        }
+
+        private string FindExistingRom(byte[] rom)
+        {
+            byte[] romHash = SHA256.HashData(rom);
+            var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                { ".gb", ".gbc", ".bin" };
+
+            foreach (var candidate in Directory.EnumerateFiles(_outputDirectory)
+                         .Where(path => extensions.Contains(Path.GetExtension(path)) &&
+                                        new FileInfo(path).Length == rom.Length))
+            {
+                try
+                {
+                    using var stream = File.OpenRead(candidate);
+                    if (HasSameRomContent(stream, romHash))
+                        return candidate;
+                }
+                catch (IOException ex)
+                {
+                    Log($"Could not check existing ROM '{candidate}': {ex.Message}");
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    Log($"Could not check existing ROM '{candidate}': {ex.Message}");
+                }
+            }
+
+            return string.Empty;
         }
 
         private void DumpRom()
@@ -198,11 +231,21 @@ namespace smartboy_dumper
             }
 
             var filename = CreateFilename(_romName!, buf) ?? $"{_romName}.bin";
-            var fullPath = Path.Combine(_outputDirectory, filename);
-            File.WriteAllBytes(fullPath, buf);
+            var existingPath = FindExistingRom(buf);
+            string fullPath;
+            if (existingPath.Length > 0)
+            {
+                fullPath = existingPath;
+                Log($"Identical ROM already exists; reusing '{fullPath}'");
+            }
+            else
+            {
+                fullPath = Path.Combine(_outputDirectory, filename);
+                File.WriteAllBytes(fullPath, buf);
+                Log($"ROM saved: {fullPath}");
+            }
 
             var savePath = Path.ChangeExtension(fullPath, ".sav");
-            if (File.Exists(savePath)) File.Delete(savePath);
 
             int sramSize = GetSramSize(buf);
             if (sramSize > 0)
