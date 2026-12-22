@@ -39,6 +39,7 @@ packages/
 *.gb
 *.gbc
 *.bin
+!dotnet/smartboy-dumper/SmartBoyDumperMAUI/Resources/Raw/better-button-test.gb
 
 # --- Logs ---
 *.log

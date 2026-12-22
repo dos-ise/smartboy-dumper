@@ -29,7 +29,16 @@ namespace SmartBoyDumperMAUI
 
         private async void OnCenterClicked(object? sender, EventArgs e)
         {
-            await DisplayAlertAsync("Button", "Mitte gedrückt", "OK");
+            try
+            {
+                var path = await BundledRom.PrepareTestRomAsync();
+                await Navigation.PushAsync(new EmulatorPage(path));
+            }
+            catch (Exception ex)
+            {
+                Android.Util.Log.Error("SmartBoy", $"Could not load test ROM: {ex}");
+                await DisplayAlertAsync("ROM error", ex.Message, "OK");
+            }
         }
 
         private bool _isOpeningRom;
