@@ -10,9 +10,20 @@ namespace CoreBoy.gpu.phase
         private readonly Lcdc _lcdc;
         private readonly bool _gbc;
         private OamSearch.SpritePosition[] _sprites;
+        private int _spriteCount;
         private int _droppedPixels;
         private int _x;
         private bool _window;
+        private int _scx;
+        private int _scy;
+        private int _ly;
+        private int _wy;
+        private int _wx;
+        private int _scxMod8;
+        private bool _bgEnabled;
+        private bool _windowEnabled;
+        private bool _objEnabled;
+        private bool _modeCheck;
 
         public PixelTransfer(IAddressSpace videoRam0, IAddressSpace videoRam1, IAddressSpace oemRam, IDisplay display,
             Lcdc lcdc, MemoryRegisters r, bool gbc, ColorPalette bgPalette, ColorPalette oamPalette)
@@ -20,7 +31,7 @@ namespace CoreBoy.gpu.phase
             _r = r;
             _lcdc = lcdc;
             _gbc = gbc;
-            
+
             _fifo = gbc
                 ? (IPixelFifo) new ColorPixelFifo(lcdc, display, bgPalette, oamPalette)
                 : new DmgPixelFifo(display, r);
@@ -28,15 +39,28 @@ namespace CoreBoy.gpu.phase
             _fetcher = new Fetcher(_fifo, videoRam0, videoRam1, oemRam, lcdc, r, gbc);
         }
 
-        public PixelTransfer Start(OamSearch.SpritePosition[] sprites)
+        public PixelTransfer Start(OamSearch.SpritePosition[] sprites, int spriteCount)
         {
             _sprites = sprites;
+            _spriteCount = spriteCount;
             _droppedPixels = 0;
             _x = 0;
             _window = false;
 
+            _scx = _r.Get(GpuRegister.Scx);
+            _scy = _r.Get(GpuRegister.Scy);
+            _ly = _r.Get(GpuRegister.Ly);
+            _wy = _r.Get(GpuRegister.Wy);
+            _wx = _r.Get(GpuRegister.Wx);
+            _scxMod8 = _scx & 7;
+
+            _bgEnabled = _lcdc.IsBgAndWindowDisplay();
+            _windowEnabled = _lcdc.IsWindowDisplay();
+            _objEnabled = _lcdc.IsObjDisplay();
+            _modeCheck = _gbc || _bgEnabled;
+
             _fetcher.Init();
-            if (_gbc || _lcdc.IsBgAndWindowDisplay())
+            if (_modeCheck)
             {
                 StartFetchingBackground();
             }
@@ -51,22 +75,21 @@ namespace CoreBoy.gpu.phase
         public bool Tick()
         {
             _fetcher.Tick();
-            if (_lcdc.IsBgAndWindowDisplay() || _gbc)
+            if (_modeCheck)
             {
                 if (_fifo.GetLength() <= 8)
                 {
                     return true;
                 }
 
-                if (_droppedPixels < _r.Get(GpuRegister.Scx) % 8)
+                if (_droppedPixels < _scxMod8)
                 {
                     _fifo.DropPixel();
                     _droppedPixels++;
                     return true;
                 }
 
-                if (!_window && _lcdc.IsWindowDisplay() && _r.Get(GpuRegister.Ly) >= _r.Get(GpuRegister.Wy) &&
-                    _x == _r.Get(GpuRegister.Wx) - 7)
+                if (!_window && _windowEnabled && _ly >= _wy && _x == _wx - 7)
                 {
                     _window = true;
                     StartFetchingWindow();
@@ -74,7 +97,7 @@ namespace CoreBoy.gpu.phase
                 }
             }
 
-            if (_lcdc.IsObjDisplay())
+            if (_objEnabled)
             {
                 if (_fetcher.SpriteInProgress())
                 {
@@ -82,10 +105,10 @@ namespace CoreBoy.gpu.phase
                 }
 
                 var spriteAdded = false;
-                for (var i = 0; i < _sprites.Length; i++)
+                for (var i = 0; i < _spriteCount; i++)
                 {
                     var s = _sprites[i];
-                    if (s == null)
+                    if (s.Consumed)
                     {
                         continue;
                     }
@@ -94,15 +117,13 @@ namespace CoreBoy.gpu.phase
                     {
                         _fetcher.AddSprite(s, 8 - s.GetX(), i);
                         spriteAdded = true;
-
-                        _sprites[i] = null;
+                        s.Consumed = true;
                     }
                     else if (s.GetX() - 8 == _x)
                     {
                         _fetcher.AddSprite(s, 0, i);
                         spriteAdded = true;
-
-                        _sprites[i] = null;
+                        s.Consumed = true;
                     }
 
                     if (spriteAdded)
@@ -123,8 +144,8 @@ namespace CoreBoy.gpu.phase
 
         private void StartFetchingBackground()
         {
-            var bgX = _r.Get(GpuRegister.Scx) / 0x08;
-            var bgY = (_r.Get(GpuRegister.Scy) + _r.Get(GpuRegister.Ly)) % 0x100;
+            var bgX = _scx / 0x08;
+            var bgY = (_scy + _ly) % 0x100;
 
             _fetcher.StartFetching(_lcdc.GetBgTileMapDisplay() + (bgY / 0x08) * 0x20, _lcdc.GetBgWindowTileData(), bgX,
                 _lcdc.IsBgWindowTileDataSigned(), bgY % 0x08);
@@ -132,12 +153,12 @@ namespace CoreBoy.gpu.phase
 
         private void StartFetchingWindow()
         {
-            var winX = (_x - _r.Get(GpuRegister.Wx) + 7) / 0x08;
-            var winY = _r.Get(GpuRegister.Ly) - _r.Get(GpuRegister.Wy);
+            var winX = (_x - _wx + 7) / 0x08;
+            var winY = _ly - _wy;
 
             _fetcher.StartFetching(_lcdc.GetWindowTileMapDisplay() + (winY / 0x08) * 0x20, _lcdc.GetBgWindowTileData(),
                 winX, _lcdc.IsBgWindowTileDataSigned(), winY % 0x08);
         }
-
     }
 }
+

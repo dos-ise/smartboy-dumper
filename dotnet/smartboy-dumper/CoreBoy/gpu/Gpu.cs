@@ -66,35 +66,39 @@ namespace CoreBoy.gpu
 
         private IAddressSpace GetAddressSpace(int address)
         {
-            if (_videoRam0.Accepts(address) /* && mode != Mode.PixelTransfer*/)
+            if (address >= 0x8000 && address < 0xa000)
             {
                 return GetVideoRam();
             }
 
-            if (_oamRam.Accepts(address) &&
-                !_dma.IsOamBlocked() /* && mode != Mode.OamSearch && mode != Mode.PixelTransfer*/)
+            if (address >= 0xfe00 && address < 0xfea0 && !_dma.IsOamBlocked())
             {
                 return _oamRam;
             }
 
-            if (_lcdc.Accepts(address))
+            if (address == 0xff40)
             {
                 return _lcdc;
             }
 
-            if (_r.Accepts(address))
+            if ((address >= 0xff42 && address <= 0xff45) ||
+                (address >= 0xff47 && address <= 0xff4b) ||
+                address == 0xff4f)
             {
                 return _r;
             }
 
-            if (_gbc && _bgPalette.Accepts(address))
+            if (_gbc)
             {
-                return _bgPalette;
-            }
+                if (address >= 0xff68 && address <= 0xff69)
+                {
+                    return _bgPalette;
+                }
 
-            if (_gbc && _oamPalette.Accepts(address))
-            {
-                return _oamPalette;
+                if (address >= 0xff6a && address <= 0xff6b)
+                {
+                    return _oamPalette;
+                }
             }
 
             return null;
@@ -120,14 +124,47 @@ namespace CoreBoy.gpu
                 return;
             }
 
-            var space = GetAddressSpace(address);
-            if (space == _lcdc)
+            if (address >= 0x8000 && address < 0xa000)
+            {
+                GetVideoRam().SetByte(address, value);
+                return;
+            }
+
+            if (address >= 0xfe00 && address < 0xfea0)
+            {
+                if (!_dma.IsOamBlocked())
+                {
+                    _oamRam.SetByte(address, value);
+                }
+
+                return;
+            }
+
+            if (address == 0xff40)
             {
                 SetLcdc(value);
                 return;
             }
 
-            space?.SetByte(address, value);
+            if ((address >= 0xff42 && address <= 0xff45) ||
+                (address >= 0xff47 && address <= 0xff4b) ||
+                address == 0xff4f)
+            {
+                _r.SetByte(address, value);
+                return;
+            }
+
+            if (_gbc)
+            {
+                if (address >= 0xff68 && address <= 0xff69)
+                {
+                    _bgPalette.SetByte(address, value);
+                }
+                else if (address >= 0xff6a && address <= 0xff6b)
+                {
+                    _oamPalette.SetByte(address, value);
+                }
+            }
         }
 
         public int GetByte(int address)
@@ -137,18 +174,46 @@ namespace CoreBoy.gpu
                 return GetStat();
             }
 
-            var space = GetAddressSpace(address);
-            if (space == null)
+            if (address >= 0x8000 && address < 0xa000)
             {
-                return 0xff;
+                return GetVideoRam().GetByte(address);
             }
 
-            if (address == GpuRegister.Vbk.Address)
+            if (address >= 0xfe00 && address < 0xfea0)
+            {
+                return !_dma.IsOamBlocked() ? _oamRam.GetByte(address) : 0xff;
+            }
+
+            if (address == 0xff40)
+            {
+                return _lcdc.GetByte(address);
+            }
+
+            if (address == 0xff4f)
             {
                 return _gbc ? 0xfe : 0xff;
             }
 
-            return space.GetByte(address);
+            if ((address >= 0xff42 && address <= 0xff45) ||
+                (address >= 0xff47 && address <= 0xff4b))
+            {
+                return _r.GetByte(address);
+            }
+
+            if (_gbc)
+            {
+                if (address >= 0xff68 && address <= 0xff69)
+                {
+                    return _bgPalette.GetByte(address);
+                }
+
+                if (address >= 0xff6a && address <= 0xff6b)
+                {
+                    return _oamPalette.GetByte(address);
+                }
+            }
+
+            return 0xff;
         }
 
         public Mode? Tick()
@@ -187,7 +252,7 @@ namespace CoreBoy.gpu
                 {
                     case Mode.OamSearch:
                         _mode = Mode.PixelTransfer;
-                        _phase = _pixelTransferPhase.Start(_oamSearchPhase.GetSprites());
+                        _phase = _pixelTransferPhase.Start(_oamSearchPhase.GetSprites(), _oamSearchPhase.GetSpriteCount());
                         break;
 
                     case Mode.PixelTransfer:
@@ -314,3 +379,7 @@ namespace CoreBoy.gpu
         }
     }
 }
+
+
+
+

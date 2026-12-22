@@ -114,6 +114,8 @@ namespace CoreBoy.cpu
             public static InterruptType Serial = new InterruptType(0x0058, 3);
             public static InterruptType P1013 = new InterruptType(0x0060, 4);
 
+            public static readonly InterruptType[] All = { VBlank, Lcdc, Timer, Serial, P1013 };
+
             public int Ordinal { get; }
 
             public int Handler { get; }

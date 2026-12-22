@@ -13,12 +13,20 @@ namespace CoreBoy.memory
         private int _from;
         private int _ticks;
         private int _regValue = 0xff;
+        private int _transferTicks = 648;
 
         public Dma(IAddressSpace addressSpace, IAddressSpace oam, SpeedMode speedMode)
         {
             _addressSpace = new DmaAddressSpace(addressSpace);
             _speedMode = speedMode;
             _oam = oam;
+            _transferTicks = 648 / speedMode.GetSpeedMode();
+            speedMode.SpeedChanged += UpdateTransferTicks;
+        }
+
+        private void UpdateTransferTicks()
+        {
+            _transferTicks = 648 / _speedMode.GetSpeedMode();
         }
 
         public bool Accepts(int address)
@@ -29,12 +37,12 @@ namespace CoreBoy.memory
         public void Tick()
         {
             if (!_transferInProgress) return;
-            if (++_ticks < 648 / _speedMode.GetSpeedMode()) return;
+            if (++_ticks < _transferTicks) return;
 
             _transferInProgress = false;
             _restarted = false;
             _ticks = 0;
-            
+
             for (var i = 0; i < 0xa0; i++)
             {
                 _oam.SetByte(0xfe00 + i, _addressSpace.GetByte(_from + i));

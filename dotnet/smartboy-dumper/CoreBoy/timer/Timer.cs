@@ -16,16 +16,30 @@ namespace CoreBoy.timer
         private bool _previousBit;
         private bool _overflow;
         private int _ticksSinceOverflow;
+        private int _timaBit;
+        private int _timaMask;
+        private bool _timaEnabled;
 
         public Timer(InterruptManager interruptManager, SpeedMode speedMode)
         {
             _speedMode = speedMode;
             _interruptManager = interruptManager;
+            UpdateTimaConfig();
+            speedMode.SpeedChanged += UpdateTimaConfig;
         }
 
         public void Tick()
         {
-            UpdateDiv((_div + 1) & 0xffff);
+            var div = (_div + 1) & 0xffff;
+            _div = div;
+            var bit = _timaEnabled && (div & _timaMask) != 0;
+            if (!bit && _previousBit)
+            {
+                IncTima();
+            }
+
+            _previousBit = bit;
+
             if (!_overflow)
             {
                 return;
@@ -50,6 +64,15 @@ namespace CoreBoy.timer
             }
         }
 
+        private void UpdateTimaConfig()
+        {
+            var bitPos = FreqToBit[_tac & 0b11];
+            bitPos <<= _speedMode.GetSpeedMode() - 1;
+            _timaBit = bitPos;
+            _timaMask = 1 << bitPos;
+            _timaEnabled = (_tac & (1 << 2)) != 0;
+        }
+
         private void IncTima()
         {
             _tima++;
@@ -64,10 +87,7 @@ namespace CoreBoy.timer
         private void UpdateDiv(int newDiv)
         {
             _div = newDiv;
-            int bitPos = FreqToBit[_tac & 0b11];
-            bitPos <<= _speedMode.GetSpeedMode() - 1;
-            bool bit = (_div & (1 << bitPos)) != 0;
-            bit &= (_tac & (1 << 2)) != 0;
+            bool bit = (newDiv & _timaMask) != 0 && _timaEnabled;
             if (!bit && _previousBit)
             {
                 IncTima();
@@ -102,6 +122,7 @@ namespace CoreBoy.timer
 
                 case 0xff07:
                     _tac = value;
+                    UpdateTimaConfig();
                     break;
             }
         }
@@ -119,3 +140,5 @@ namespace CoreBoy.timer
         }
     }
 }
+
+

@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using Android.Media;
-using CoreBoy;
 using CoreBoy.sound;
 
 namespace SmartBoyDumperMAUI
@@ -9,8 +8,12 @@ namespace SmartBoyDumperMAUI
     public class MauiSoundOutput : ISoundOutput
     {
         private const int SampleRate = 44100;
-        private const int BufferFrames = SampleRate / 20;
-        private const int MaxQueuedFrames = SampleRate / 5;
+        private const int MaxQueuedFrames = 8192;
+        private const int PcmMask = MaxQueuedFrames * 2 - 1;
+        private const int BatchFrames = 512;
+        private const int AudioBufferBytes = 16384;
+        private const double VolumeScale = 60.0;
+        private static readonly double DcPole = Math.Exp(-2.0 * Math.PI * 28.0 / SampleRate);
 
         private readonly object _sync = new object();
         private readonly short[] _pcm = new short[MaxQueuedFrames * 2];
@@ -19,10 +22,12 @@ namespace SmartBoyDumperMAUI
         private int _queuedFrames;
         private AudioTrack? _track;
         private Thread? _audioThread;
-        private bool _stopping;
-        private bool _failed;
-        private int _batchStartPosition;
-        private int _batchFrames;
+        private volatile bool _stopping;
+        private volatile bool _failed;
+        private double _leftPrevInput;
+        private double _leftPrevOutput;
+        private double _rightPrevInput;
+        private double _rightPrevOutput;
 
         public void Start()
         {
@@ -40,16 +45,18 @@ namespace SmartBoyDumperMAUI
                     _queuedFrames = 0;
                     _stopping = false;
                     _failed = false;
-                    _batchStartPosition = 0;
-                    _batchFrames = 0;
+                    _leftPrevInput = 0;
+                    _leftPrevOutput = 0;
+                    _rightPrevInput = 0;
+                    _rightPrevOutput = 0;
 
                     var minBuffer = AudioTrack.GetMinBufferSize(SampleRate, ChannelOut.Stereo, Encoding.Pcm16bit);
                     if (minBuffer <= 0)
                     {
-                        minBuffer = 4096;
+                        minBuffer = AudioBufferBytes;
                     }
 
-                    var bufferBytes = Math.Max(minBuffer, 2048);
+                    var bufferBytes = Math.Max(minBuffer, AudioBufferBytes);
                     _track = new AudioTrack(Android.Media.Stream.Music, SampleRate, ChannelConfiguration.Stereo,
                         Encoding.Pcm16bit, bufferBytes, AudioTrackMode.Stream);
                     _track.Play();
@@ -112,13 +119,29 @@ namespace SmartBoyDumperMAUI
                 _readPosition = 0;
                 _queuedFrames = 0;
                 _stopping = false;
-                _batchStartPosition = 0;
-                _batchFrames = 0;
             }
         }
 
         public void Play(int left, int right)
         {
+            if (_track == null || _stopping || _failed)
+            {
+                return;
+            }
+
+            var scaledLeft = left * VolumeScale;
+            var blockedLeft = scaledLeft - _leftPrevInput + DcPole * _leftPrevOutput;
+            _leftPrevInput = scaledLeft;
+            _leftPrevOutput = blockedLeft;
+
+            var scaledRight = right * VolumeScale;
+            var blockedRight = scaledRight - _rightPrevInput + DcPole * _rightPrevOutput;
+            _rightPrevInput = scaledRight;
+            _rightPrevOutput = blockedRight;
+
+            var sampleLeft = (short)Math.Clamp((int)Math.Round(blockedLeft), short.MinValue, short.MaxValue);
+            var sampleRight = (short)Math.Clamp((int)Math.Round(blockedRight), short.MinValue, short.MaxValue);
+
             lock (_sync)
             {
                 if (_track == null || _stopping || _failed || _queuedFrames >= MaxQueuedFrames)
@@ -126,27 +149,28 @@ namespace SmartBoyDumperMAUI
                     return;
                 }
 
-                var sampleLeft = Math.Clamp((left - 128) * 256, short.MinValue, short.MaxValue);
-                var sampleRight = Math.Clamp((right - 128) * 256, short.MinValue, short.MaxValue);
-                _pcm[_writePosition] = (short)sampleLeft;
-                _pcm[_writePosition + 1] = (short)sampleRight;
-                _writePosition = (_writePosition + 2) % _pcm.Length;
+                _pcm[_writePosition] = sampleLeft;
+                _pcm[_writePosition + 1] = sampleRight;
+                _writePosition = (_writePosition + 2) & PcmMask;
                 _queuedFrames++;
-                Monitor.Pulse(_sync);
+                if (_queuedFrames == BatchFrames)
+                {
+                    Monitor.Pulse(_sync);
+                }
             }
         }
 
         private void AudioLoop()
         {
-            var buffer = new short[BufferFrames * 2];
+            var buffer = new short[BatchFrames * 2];
             while (true)
             {
                 int count;
                 lock (_sync)
                 {
-                    while (_queuedFrames == 0 && !_stopping)
+                    while (_queuedFrames < BatchFrames && !_stopping)
                     {
-                        Monitor.Wait(_sync, 20);
+                        Monitor.Wait(_sync, 5);
                     }
 
                     if (_queuedFrames == 0 && _stopping)
@@ -154,69 +178,47 @@ namespace SmartBoyDumperMAUI
                         return;
                     }
 
-                    if (_batchFrames > 0)
-                    {
-                        Monitor.Wait(_sync, 20);
-                        continue;
-                    }
-
-                    count = Math.Min(buffer.Length / 2, _queuedFrames);
-                    _batchStartPosition = _readPosition;
-                    _batchFrames = count;
+                    count = Math.Min(BatchFrames, _queuedFrames);
                     for (var i = 0; i < count; i++)
                     {
                         buffer[i * 2] = _pcm[_readPosition];
                         buffer[i * 2 + 1] = _pcm[_readPosition + 1];
-                        _readPosition = (_readPosition + 2) % _pcm.Length;
+                        _readPosition = (_readPosition + 2) & PcmMask;
                     }
+
+                    _queuedFrames -= count;
+                }
+
+                var track = _track;
+                if (track == null)
+                {
+                    return;
                 }
 
                 try
                 {
-                    var track = _track;
-                    if (track == null)
+                    var written = track.Write(buffer, 0, count * 2);
+                    if (written <= 0)
                     {
-                        return;
+                        throw new InvalidOperationException($"AudioTrack.Write failed: {written}");
                     }
 
-                    int countToWrite;
-                    lock (_sync)
+                    if (written < count * 2)
                     {
-                        countToWrite = _batchFrames * 2;
-                    }
-
-                    var written = track.Write(buffer, 0, countToWrite);
-
-                    lock (_sync)
-                    {
-                        if (_failed || _stopping)
+                        var remainingFrames = count - written / 2;
+                        lock (_sync)
                         {
-                            _batchFrames = 0;
-                            Monitor.PulseAll(_sync);
-                            return;
+                            var rewind = (_readPosition - remainingFrames * 2) & PcmMask;
+                            _readPosition = rewind;
+                            _queuedFrames = Math.Min(MaxQueuedFrames, _queuedFrames + remainingFrames);
                         }
-
-                        if (written <= 0)
-                        {
-                            throw new InvalidOperationException($"AudioTrack.Write failed: {written}");
-                        }
-
-                        var writtenFrames = written / 2;
-                        _readPosition = (_batchStartPosition + writtenFrames * 2) % _pcm.Length;
-                        _queuedFrames = Math.Max(0, _queuedFrames - writtenFrames);
-                        _batchFrames = 0;
-                        Monitor.PulseAll(_sync);
                     }
                 }
                 catch (Exception ex)
                 {
                     Android.Util.Log.Warn("SmartBoy", $"Audio thread error: {ex.Message}");
-                    lock (_sync)
-                    {
-                        _failed = true;
-                        _batchFrames = 0;
-                        Monitor.PulseAll(_sync);
-                    }
+                    _failed = true;
+                    return;
                 }
             }
         }

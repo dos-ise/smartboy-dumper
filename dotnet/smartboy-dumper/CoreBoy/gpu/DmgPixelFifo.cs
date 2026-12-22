@@ -6,7 +6,7 @@ namespace CoreBoy.gpu
     {
         public IntQueue Pixels { get; } = new IntQueue(16);
         private readonly IntQueue _palettes = new IntQueue(16);
-        private readonly IntQueue _pixelType = new IntQueue(16); // 0 - bg, 1 - sprite
+        private readonly IntQueue _pixelType = new IntQueue(16);
 
         private readonly IDisplay _display;
         private readonly MemoryRegisters _registers;
@@ -29,10 +29,11 @@ namespace CoreBoy.gpu
 
         public void Enqueue8Pixels(int[] pixelLine, TileAttributes tileAttributes)
         {
-            foreach (var p in pixelLine)
+            var bgp = _registers.Get(GpuRegister.Bgp);
+            for (var i = 0; i < 8; i++)
             {
-                Pixels.Enqueue(p);
-                _palettes.Enqueue(_registers.Get(GpuRegister.Bgp));
+                Pixels.Enqueue(pixelLine[i]);
+                _palettes.Enqueue(bgp);
                 _pixelType.Enqueue(0);
             }
         }
@@ -60,7 +61,7 @@ namespace CoreBoy.gpu
                 }
             }
         }
-        
+
         private static int GetColor(int palette, int colorIndex) => 0b11 & (palette >> (colorIndex * 2));
 
         public void Clear()

@@ -34,6 +34,7 @@ namespace CoreBoy.sound
         protected abstract void Trigger();
 
         public bool IsEnabled() => ChannelEnabled && DacEnabled;
+        public bool IsDacEnabled() => DacEnabled;
         public virtual bool Accepts(int address) => address >= Offset && address < Offset + 5;
 
         public virtual void SetByte(int address, int value)

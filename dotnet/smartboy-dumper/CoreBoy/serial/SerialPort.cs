@@ -14,12 +14,20 @@ namespace CoreBoy.serial
         private int _sc;
         private bool _transferInProgress;
         private int _divider;
+        private int _transferTicks = Gameboy.TicksPerSec / 8192;
 
         public SerialPort(InterruptManager interruptManager, SerialEndpoint serialEndpoint, SpeedMode speedMode)
         {
             _interruptManager = interruptManager;
             _serialEndpoint = serialEndpoint;
             _speedMode = speedMode;
+            UpdateTransferTicks();
+            speedMode.SpeedChanged += UpdateTransferTicks;
+        }
+
+        private void UpdateTransferTicks()
+        {
+            _transferTicks = Gameboy.TicksPerSec / 8192 / _speedMode.GetSpeedMode();
         }
 
         public void Tick()
@@ -28,8 +36,8 @@ namespace CoreBoy.serial
             {
                 return;
             }
-            
-            if (++_divider >= Gameboy.TicksPerSec / 8192 / _speedMode.GetSpeedMode())
+
+            if (++_divider >= _transferTicks)
             {
                 _transferInProgress = false;
                 try
@@ -50,7 +58,7 @@ namespace CoreBoy.serial
         {
             return address == 0xff01 || address == 0xff02;
         }
-        
+
         public void SetByte(int address, int value)
         {
             if (address == 0xff01)

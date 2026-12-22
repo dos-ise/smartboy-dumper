@@ -24,11 +24,16 @@ namespace CoreBoy.sound
         private readonly SoundModeBase _channel3;
         private readonly SoundModeBase _channel4;
         private readonly bool[] _overridenEnabled = {true, true, true, true};
+        private readonly int[] _lastChannels = new int[4];
         private long _sampleAccumulator;
         private long _leftSum;
         private long _rightSum;
         private int _sampleCount;
+        private int _mixedLeft;
+        private int _mixedRight;
+        private bool _mixerDirty = true;
         private bool _enabled;
+        private bool _outputStarted;
 
         public Sound(ISoundOutput output, bool gbc)
         {
@@ -47,6 +52,7 @@ namespace CoreBoy.sound
         {
             if (!_enabled)
             {
+                EmitSample(0, 0);
                 return;
             }
 
@@ -55,40 +61,78 @@ namespace CoreBoy.sound
             var channel3 = _channel3.Tick();
             var channel4 = _channel4.Tick();
 
+            if (channel1 != _lastChannels[0] || channel2 != _lastChannels[1] ||
+                channel3 != _lastChannels[2] || channel4 != _lastChannels[3])
+            {
+                _lastChannels[0] = channel1;
+                _lastChannels[1] = channel2;
+                _lastChannels[2] = channel3;
+                _lastChannels[3] = channel4;
+                _mixerDirty = true;
+            }
+
+            if (_mixerDirty)
+            {
+                MixChannels();
+                _mixerDirty = false;
+            }
+
+            _leftSum += _mixedLeft;
+            _rightSum += _mixedRight;
+            _sampleCount++;
+            _sampleAccumulator += 44100;
+            if (_sampleAccumulator < Gameboy.TicksPerSec)
+            {
+                return;
+            }
+
+            _sampleAccumulator -= Gameboy.TicksPerSec;
+            _output.Play((int)(_leftSum / _sampleCount), (int)(_rightSum / _sampleCount));
+            _leftSum = 0;
+            _rightSum = 0;
+            _sampleCount = 0;
+        }
+
+        private void MixChannels()
+        {
             var selection = _ram.GetByte(0xff25);
             var left = 0;
             var right = 0;
             if (_overridenEnabled[0])
             {
-                if ((selection & 0x10) != 0) left += channel1;
-                if ((selection & 0x01) != 0) right += channel1;
+                var analog = _channel1.IsDacEnabled() ? 15 - 2 * _lastChannels[0] : 0;
+                if ((selection & 0x10) != 0) left += analog;
+                if ((selection & 0x01) != 0) right += analog;
             }
 
             if (_overridenEnabled[1])
             {
-                if ((selection & 0x20) != 0) left += channel2;
-                if ((selection & 0x02) != 0) right += channel2;
+                var analog = _channel2.IsDacEnabled() ? 15 - 2 * _lastChannels[1] : 0;
+                if ((selection & 0x20) != 0) left += analog;
+                if ((selection & 0x02) != 0) right += analog;
             }
 
             if (_overridenEnabled[2])
             {
-                if ((selection & 0x40) != 0) left += channel3;
-                if ((selection & 0x04) != 0) right += channel3;
+                var analog = _channel3.IsDacEnabled() ? 15 - 2 * _lastChannels[2] : 0;
+                if ((selection & 0x40) != 0) left += analog;
+                if ((selection & 0x04) != 0) right += analog;
             }
 
             if (_overridenEnabled[3])
             {
-                if ((selection & 0x80) != 0) left += channel4;
-                if ((selection & 0x08) != 0) right += channel4;
+                var analog = _channel4.IsDacEnabled() ? 15 - 2 * _lastChannels[3] : 0;
+                if ((selection & 0x80) != 0) left += analog;
+                if ((selection & 0x08) != 0) right += analog;
             }
 
-            left /= 4;
-            right /= 4;
-
             var volumes = _ram.GetByte(0xff24);
-            left *= ((volumes >> 4) & 0b111);
-            right *= (volumes & 0b111);
+            _mixedLeft = left * (((volumes >> 4) & 0b111) + 1);
+            _mixedRight = right * ((volumes & 0b111) + 1);
+        }
 
+        private void EmitSample(int left, int right)
+        {
             _leftSum += left;
             _rightSum += right;
             _sampleCount++;
@@ -99,9 +143,7 @@ namespace CoreBoy.sound
             }
 
             _sampleAccumulator -= Gameboy.TicksPerSec;
-            _output.Play(
-                (byte)(_leftSum / _sampleCount),
-                (byte)(_rightSum / _sampleCount));
+            _output.Play((int)(_leftSum / _sampleCount), (int)(_rightSum / _sampleCount));
             _leftSum = 0;
             _rightSum = 0;
             _sampleCount = 0;
@@ -158,6 +200,10 @@ namespace CoreBoy.sound
             }
 
             s.SetByte(address, value);
+            if (address == 0xff24 || address == 0xff25)
+            {
+                _mixerDirty = true;
+            }
         }
 
 
@@ -199,6 +245,8 @@ namespace CoreBoy.sound
             _leftSum = 0;
             _rightSum = 0;
             _sampleCount = 0;
+            _lastChannels[0] = _lastChannels[1] = _lastChannels[2] = _lastChannels[3] = 0;
+            _mixerDirty = true;
             for (var i = 0xff10; i <= 0xff25; i++)
             {
                 var v = 0;
@@ -222,12 +270,15 @@ namespace CoreBoy.sound
                 m.Start();
             }
 
-            _output.Start();
+            if (!_outputStarted)
+            {
+                _outputStarted = true;
+                _output.Start();
+            }
         }
 
         private void Stop()
         {
-            _output.Stop();
             foreach (var s in _allModes)
             {
                 s.Stop();

@@ -32,6 +32,7 @@ namespace CoreBoy
 
         private readonly bool _gbc;
         private bool _lcdDisabled;
+        private bool _requestedScreenRefresh;
 
         public Gameboy(
             GameboyOptions options, 
@@ -114,7 +115,8 @@ namespace CoreBoy
         public void Run(CancellationToken token)
         {
             var nextFrameDue = Stopwatch.GetTimestamp();
-            var frameTicks = TicksPerSec / 60;
+            const int frameTicks = 70224;
+            var framePeriod = Stopwatch.Frequency * 70224L / TicksPerSec;
 
             while (!token.IsCancellationRequested)
             {
@@ -130,17 +132,17 @@ namespace CoreBoy
                     Tick();
                 }
 
-                nextFrameDue += Stopwatch.Frequency / 60;
+                nextFrameDue += framePeriod;
                 var remaining = nextFrameDue - Stopwatch.GetTimestamp();
                 if (remaining > 0)
                 {
-                    var sleepMilliseconds = (int)(remaining * 1000.0 / Stopwatch.Frequency);
+                    var sleepMilliseconds = (int)(remaining * 1000L / Stopwatch.Frequency);
                     if (sleepMilliseconds > 0)
                     {
                         Thread.Sleep(sleepMilliseconds);
                     }
                 }
-                else if (remaining < -Stopwatch.Frequency)
+                else if (remaining < -framePeriod * 4)
                 {
                     nextFrameDue = Stopwatch.GetTimestamp();
                 }
@@ -177,12 +179,24 @@ namespace CoreBoy
             else if (_lcdDisabled && _gpu.IsLcdEnabled())
             {
                 _lcdDisabled = false;
+                // Wait until the pending frame swap is done before the GPU
+                // starts writing pixels again.
+                _display.WaitForRefresh();
                 _hdma.OnLcdSwitch(true);
             }
 
             if (newMode == Gpu.Mode.VBlank)
             {
+                _requestedScreenRefresh = true;
                 _display.RequestRefresh();
+            }
+            else if (_requestedScreenRefresh && newMode == Gpu.Mode.OamSearch)
+            {
+                // VBlank is over and the next frame begins. Block until the
+                // display thread has swapped the buffers, otherwise the frame
+                // would be written into a buffer that is reset mid-frame.
+                _requestedScreenRefresh = false;
+                _display.WaitForRefresh();
             }
 
             return newMode;

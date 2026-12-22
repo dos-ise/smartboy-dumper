@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using CoreBoy.cpu.op;
 using CoreBoy.gpu;
 
 namespace CoreBoy.cpu.op
@@ -15,6 +18,15 @@ namespace CoreBoy.cpu.op
         public virtual bool Proceed(Registers registers) => true;
         public virtual bool ForceFinishCycle() => false;
         public virtual SpriteBug.CorruptionType? CausesOemBug(Registers registers, int context) => null;
+
+        // Cached flags let the interpreter avoid several virtual calls per operation.
+        public bool ReadsMemoryFlag;
+        public bool WritesMemoryFlag;
+        public bool HasSwitchInterrupts;
+        public bool AlwaysProceeds = true;
+        public bool ForceFinishFlag;
+        public bool MayCauseOemBug;
+
         protected static bool InOamArea(int address) => address >= 0xfe00 && address <= 0xfeff;
     }
 }

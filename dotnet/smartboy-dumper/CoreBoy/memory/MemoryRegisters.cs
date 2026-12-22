@@ -1,83 +1,88 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace CoreBoy.memory
 {
     public class MemoryRegisters : IAddressSpace
     {
-        private readonly Dictionary<int, IRegister> _registers;
-        private readonly Dictionary<int, int> _values = new Dictionary<int, int>();
-        private readonly RegisterType[] _allowsWrite = {RegisterType.W, RegisterType.RW};
-        private readonly RegisterType[] _allowsRead = {RegisterType.R, RegisterType.RW};
+        private readonly Dictionary<int, int> _addressIndex;
+        private readonly int[] _values;
+        private readonly RegisterType[] _types;
 
         public MemoryRegisters(params IRegister[] registers)
         {
-            var map = new Dictionary<int, IRegister>();
-            foreach (var r in registers)
+            _addressIndex = new Dictionary<int, int>(registers.Length);
+            _types = new RegisterType[registers.Length];
+            _values = new int[registers.Length];
+            for (var i = 0; i < registers.Length; i++)
             {
-                if (map.ContainsKey(r.Address))
+                var r = registers[i];
+                if (_addressIndex.ContainsKey(r.Address))
                 {
                     throw new ArgumentException($"Two registers with the same address: {r.Address}");
                 }
 
-                map.Add(r.Address, r);
-                _values.Add(r.Address, 0);
+                _addressIndex.Add(r.Address, i);
+                _types[i] = r.Type;
             }
-
-            _registers = map;
         }
 
         private MemoryRegisters(MemoryRegisters original)
         {
-            _registers = original._registers;
-            _values = new Dictionary<int, int>(original._values);
+            _addressIndex = original._addressIndex;
+            _types = original._types;
+            _values = (int[])original._values.Clone();
         }
 
-        public int Get(IRegister reg)
+        private int IndexOf(IRegister reg)
         {
-            return _registers.ContainsKey(reg.Address)
-                ? _values[reg.Address]
-                : throw new ArgumentException("Not valid register: " + reg);
+            if (!_addressIndex.TryGetValue(reg.Address, out var index))
+            {
+                throw new ArgumentException("Not valid register: " + reg);
+            }
+
+            return index;
         }
 
-        public void Put(IRegister reg, int value)
-        {
-            _values[reg.Address] = _registers.ContainsKey(reg.Address)
-                ? value
-                : throw new ArgumentException("Not valid register: " + reg);
-        }
+        public int Get(IRegister reg) => _values[IndexOf(reg)];
+
+        public void Put(IRegister reg, int value) => _values[IndexOf(reg)] = value;
 
         public MemoryRegisters Freeze() => new MemoryRegisters(this);
 
         public int PreIncrement(IRegister reg)
         {
-            if (!_registers.ContainsKey(reg.Address))
-            {
-                throw new ArgumentException("Not valid register: " + reg);
-            }
-
-            var value = _values[reg.Address] + 1;
-            _values[reg.Address] = value;
+            var index = IndexOf(reg);
+            var value = _values[index] + 1;
+            _values[index] = value;
             return value;
         }
 
-        public bool Accepts(int address) => _registers.ContainsKey(address);
+        public bool Accepts(int address) => _addressIndex.ContainsKey(address);
 
         public void SetByte(int address, int value)
         {
-            var regType = _registers[address].Type;
-            if (_allowsWrite.Contains(regType))
+            if (!_addressIndex.TryGetValue(address, out var index))
             {
-                _values[address] = value;
+                throw new KeyNotFoundException(address.ToString());
+            }
+
+            var type = _types[index];
+            if (type == RegisterType.W || type == RegisterType.RW)
+            {
+                _values[index] = value;
             }
         }
 
         public int GetByte(int address)
         {
-            var regType = _registers[address].Type; 
-            return _allowsRead.Contains(regType) ? _values[address] : 0xff;
+            if (!_addressIndex.TryGetValue(address, out var index))
+            {
+                throw new KeyNotFoundException(address.ToString());
+            }
+
+            var type = _types[index];
+            return type == RegisterType.R || type == RegisterType.RW ? _values[index] : 0xff;
         }
     }
 }
-

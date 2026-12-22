@@ -24,14 +24,6 @@ namespace CoreBoy.gpu
 
         private static readonly int[] EmptyPixelLine = new int[8];
 
-        private static readonly List<State> SpritesInProgress = new List<State> {
-            State.ReadSpriteTileId,
-            State.ReadSpriteFlags,
-            State.ReadSpriteData1,
-            State.ReadSpriteData2,
-            State.PushSprite
-        };
-
         private readonly IPixelFifo _fifo;
         private readonly IAddressSpace _videoRam0;
         private readonly IAddressSpace _videoRam1;
@@ -60,6 +52,7 @@ namespace CoreBoy.gpu
         private TileAttributes _spriteAttributes;
         private int _spriteOffset;
         private int _spriteOamIndex;
+        private int _spriteHeight;
 
         private int _divider = 2;
 
@@ -106,6 +99,8 @@ namespace CoreBoy.gpu
             _fetchingDisabled = true;
         }
 
+        public bool IsFetchingDisabled() => _fetchingDisabled;
+
         public void AddSprite(OamSearch.SpritePosition sprite, int offset, int oamIndex)
         {
             _sprite = sprite;
@@ -113,6 +108,7 @@ namespace CoreBoy.gpu
             _spriteTileLine = _r.Get(Ly) + 16 - sprite.GetY();
             _spriteOffset = offset;
             _spriteOamIndex = oamIndex;
+            _spriteHeight = _lcdc.GetSpriteHeight();
         }
 
         public void Tick()
@@ -142,7 +138,7 @@ namespace CoreBoy.gpu
             {
                 case State.ReadTileId:
                     _tileId = _videoRam0.GetByte(_mapAddress + _xOffset);
-                   
+
                     _tileAttributes = _gbc
                             ? TileAttributes.ValueOf(_videoRam1.GetByte(_mapAddress + _xOffset))
                             : TileAttributes.Empty;
@@ -181,19 +177,19 @@ namespace CoreBoy.gpu
                     break;
 
                 case State.ReadSpriteData1:
-                    if (_lcdc.GetSpriteHeight() == 16)
+                    if (_spriteHeight == 16)
                     {
                         _tileId &= 0xfe;
                     }
 
                     _tileData1 = GetTileData(_tileId, _spriteTileLine, 0, 0x8000, false, _spriteAttributes,
-                        _lcdc.GetSpriteHeight());
+                        _spriteHeight);
                     _state = State.ReadSpriteData2;
                     break;
 
                 case State.ReadSpriteData2:
                     _tileData2 = GetTileData(_tileId, _spriteTileLine, 1, 0x8000, false, _spriteAttributes,
-                        _lcdc.GetSpriteHeight());
+                        _spriteHeight);
                     _state = State.PushSprite;
                     break;
 
@@ -217,7 +213,12 @@ namespace CoreBoy.gpu
 
         public bool SpriteInProgress()
         {
-            return SpritesInProgress.Contains(_state);
+            return _state >= State.ReadSpriteTileId && _state <= State.PushSprite;
+        }
+
+        public bool IsIdle()
+        {
+            return _state == State.ReadTileId;
         }
 
         public int[] Zip(int data1, int data2, bool reverse)
@@ -245,3 +246,4 @@ namespace CoreBoy.gpu
         }
     }
 }
+
