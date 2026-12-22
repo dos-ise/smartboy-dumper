@@ -12,7 +12,6 @@ namespace SmartBoyDumperMAUI
     public partial class EmulatorPage : ContentPage
     {
         private string _romPath;
-        private bool _frameLoaded;
         private MauiDisplay? _display;
         private MauiController? _controller;
         private MauiSoundOutput? _sound;
@@ -35,30 +34,7 @@ namespace SmartBoyDumperMAUI
             base.OnAppearing();
             MainActivity.SetImmersiveFullscreen(true);
             Screen.Drawable = _drawable;
-            LoadFrame();
             StartEmulator();
-        }
-
-        private async void LoadFrame()
-        {
-            if (_frameLoaded)
-            {
-                return;
-            }
-
-            try
-            {
-                using var stream = await FileSystem.Current.OpenAppPackageFileAsync("gb_frame.png");
-                using var buffer = new MemoryStream();
-                await stream.CopyToAsync(buffer);
-                _drawable.SetFrame(buffer.ToArray());
-                _frameLoaded = true;
-                Screen.Invalidate();
-            }
-            catch (Exception ex)
-            {
-                Android.Util.Log.Error("SmartBoy", $"Could not load frame: {ex}");
-            }
         }
 
         protected override void OnDisappearing()
@@ -147,7 +123,6 @@ namespace SmartBoyDumperMAUI
             {
                 Screen.Drawable = null;
                 _drawable.Dispose();
-                _frameLoaded = false;
             }
         }
 

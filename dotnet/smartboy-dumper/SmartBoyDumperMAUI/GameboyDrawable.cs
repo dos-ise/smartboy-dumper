@@ -1,6 +1,7 @@
 using Android.Graphics;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Graphics.Platform;
+using Color = Microsoft.Maui.Graphics.Color;
 using RectF = Microsoft.Maui.Graphics.RectF;
 
 namespace SmartBoyDumperMAUI
@@ -10,41 +11,23 @@ namespace SmartBoyDumperMAUI
     {
         private const int BufferCount = 3;
 
-        // Geometrie von Resources/Raw/gb_frame.png (549x482): der transparente
-        // Bildschirm-Ausschnitt liegt bei x=141..406, y=117..356.
-        private const float FrameWidth = 549f;
-        private const float FrameHeight = 482f;
-        private const float ScreenLeft = 141f;
-        private const float ScreenTop = 117f;
-        private const float ScreenWidth = 266f;
-        private const float ScreenHeight = 240f;
+        // Case-Farbe (wie im Tizen-Emulator), damit Letterboxing unsichtbar ist.
+        private static readonly Color CaseColor = Color.FromArgb("#C0C0C0");
+        // Dunkler Rand um das LCD, aehnlich dem .screen-border im Tizen-Design.
+        private static readonly Color BezelColor = Color.FromArgb("#505050");
+        private static readonly Color BezelShadowColor = Color.FromArgb("#3A3A3A");
+
+        // Abstand des Bezel-Rahmens zum Spielfeld und zum Bildschirmrand.
+        private const float BezelPadding = 20f;
+        private const float CaseMargin = 8f;
+        private const float BezelRadius = 14f;
 
         private readonly object _sync = new object();
         private readonly Bitmap?[] _bitmaps = new Bitmap?[BufferCount];
         private readonly PlatformImage?[] _images = new PlatformImage?[BufferCount];
-        private Bitmap? _frameBitmap;
-        private PlatformImage? _frameImage;
         private int _writeIndex;
         private int _readyIndex = -1;
         private int _drawIndex = -1;
-
-        public void SetFrame(byte[] pngBytes)
-        {
-            var bitmap = BitmapFactory.DecodeByteArray(pngBytes, 0, pngBytes.Length);
-            if (bitmap == null)
-            {
-                return;
-            }
-
-            var image = new PlatformImage(bitmap);
-            lock (_sync)
-            {
-                _frameImage?.Dispose();
-                _frameBitmap?.Dispose();
-                _frameBitmap = bitmap;
-                _frameImage = image;
-            }
-        }
 
         public void SetPixels(int[] pixels)
         {
@@ -90,7 +73,7 @@ namespace SmartBoyDumperMAUI
         {
             lock (_sync)
             {
-                canvas.FillColor = Colors.Black;
+                canvas.FillColor = CaseColor;
                 canvas.FillRectangle(dirtyRect);
 
                 if (_readyIndex >= 0)
@@ -98,6 +81,10 @@ namespace SmartBoyDumperMAUI
                     _drawIndex = _readyIndex;
                     _readyIndex = -1;
                 }
+
+                // Auch ohne fertigen Frame den abstrakten Rahmen zeichnen, damit
+                // der Bildschirm nicht kurz als graue Flaeche erscheint.
+                DrawFrame(canvas, dirtyRect);
 
                 if (_drawIndex < 0)
                 {
@@ -117,36 +104,59 @@ namespace SmartBoyDumperMAUI
                     return;
                 }
 
-                // AspectFit: das Bild füllt die verfügbare Breite so groß wie
-                // möglich, ohne das Seitenverhältnis zu verzerren. Obenbündig,
-                // damit oben kein Platz verschwendet wird.
-                if (_frameImage == null)
+                // Spielfeld so gross wie moeglich innerhalb des Bezel-Rahmens,
+                // zentriert, ohne das Seitenverhaeltnis zu verzerren.
+                var inset = (CaseMargin + BezelPadding) * 2f;
+                var screenW = dirtyRect.Width - inset;
+                var screenH = dirtyRect.Height - inset;
+                if (screenW <= 0 || screenH <= 0)
                 {
-                    var scale = Math.Min(dirtyRect.Width / imgWidth, dirtyRect.Height / imgHeight);
-                    var drawWidth = imgWidth * scale;
-                    var drawHeight = imgHeight * scale;
-                    var x = dirtyRect.Left + (dirtyRect.Width - drawWidth) / 2;
-                    var y = dirtyRect.Top;
-
-                    canvas.DrawImage(image, x, y, drawWidth, drawHeight);
                     return;
                 }
 
-                // Rahmen einpassen und das Spielfeld exakt in den transparenten
-                // Ausschnitt des Rahmens zeichnen.
-                var frameScale = Math.Min(dirtyRect.Width / FrameWidth, dirtyRect.Height / FrameHeight);
-                var frameDrawWidth = FrameWidth * frameScale;
-                var frameDrawHeight = FrameHeight * frameScale;
-                var frameX = dirtyRect.Left + (dirtyRect.Width - frameDrawWidth) / 2;
-                var frameY = dirtyRect.Top;
+                var scale = Math.Min(screenW / imgWidth, screenH / imgHeight);
+                var drawWidth = imgWidth * scale;
+                var drawHeight = imgHeight * scale;
+                var x = dirtyRect.Left + (dirtyRect.Width - drawWidth) / 2f;
+                var y = dirtyRect.Top + (dirtyRect.Height - drawHeight) / 2f;
 
-                canvas.DrawImage(_frameImage, frameX, frameY, frameDrawWidth, frameDrawHeight);
-                canvas.DrawImage(image,
-                    frameX + ScreenLeft * frameScale,
-                    frameY + ScreenTop * frameScale,
-                    ScreenWidth * frameScale,
-                    ScreenHeight * frameScale);
+                canvas.DrawImage(image, x, y, drawWidth, drawHeight);
             }
+        }
+
+        // Abstrakter, duenner Game-Boy-Rahmen (an das Tizen-Design angelehnt):
+        // dunkles Bezel mit abgerundeten Ecken und leichtem Schatten.
+        private static void DrawFrame(ICanvas canvas, RectF dirtyRect)
+        {
+            var bezel = new RectF(
+                dirtyRect.Left + CaseMargin,
+                dirtyRect.Top + CaseMargin,
+                dirtyRect.Width - CaseMargin * 2f,
+                dirtyRect.Height - CaseMargin * 2f);
+
+            if (bezel.Width <= BezelPadding * 2f || bezel.Height <= BezelPadding * 2f)
+            {
+                return;
+            }
+
+            // Schatten (nach unten rechts versetzt)
+            canvas.FillColor = BezelShadowColor;
+            canvas.FillRoundedRectangle(
+                new RectF(bezel.X + 3f, bezel.Y + 3f, bezel.Width, bezel.Height),
+                BezelRadius, BezelRadius);
+
+            canvas.FillColor = BezelColor;
+            canvas.FillRoundedRectangle(bezel, BezelRadius, BezelRadius);
+
+            // Innenkante leicht abdunkeln (Bezel-Vertiefung)
+            var inner = new RectF(
+                bezel.X + 4f,
+                bezel.Y + 4f,
+                bezel.Width - 8f,
+                bezel.Height - 8f);
+            canvas.StrokeColor = BezelShadowColor;
+            canvas.StrokeSize = 2f;
+            canvas.DrawRoundedRectangle(inner, BezelRadius - 2f, BezelRadius - 2f);
         }
 
         public void Dispose()
@@ -160,11 +170,6 @@ namespace SmartBoyDumperMAUI
                     _bitmaps[i]?.Dispose();
                     _bitmaps[i] = null;
                 }
-
-                _frameImage?.Dispose();
-                _frameImage = null;
-                _frameBitmap?.Dispose();
-                _frameBitmap = null;
 
                 _writeIndex = 0;
                 _readyIndex = -1;

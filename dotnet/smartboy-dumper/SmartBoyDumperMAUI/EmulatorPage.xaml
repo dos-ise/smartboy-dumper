@@ -2,14 +2,14 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="SmartBoyDumperMAUI.EmulatorPage"
-             BackgroundColor="#1A1D29"
+             BackgroundColor="#C0C0C0"
              NavigationPage.HasNavigationBar="False"
              SafeAreaEdges="None">
 
     <ContentPage.Resources>
         <Style x:Key="PadButtonStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="#2A2F3C" />
-            <Setter Property="TextColor" Value="#E6F8DA" />
+            <Setter Property="BackgroundColor" Value="#444444" />
+            <Setter Property="TextColor" Value="#F2F2F2" />
             <Setter Property="FontSize" Value="22" />
             <Setter Property="FontAttributes" Value="Bold" />
             <Setter Property="CornerRadius" Value="10" />
@@ -18,18 +18,18 @@
             <Setter Property="Padding" Value="0" />
         </Style>
         <Style x:Key="ActionButtonStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="#3A6FF7" />
+            <Setter Property="BackgroundColor" Value="#B83858" />
             <Setter Property="TextColor" Value="White" />
             <Setter Property="FontSize" Value="18" />
             <Setter Property="FontAttributes" Value="Bold" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="WidthRequest" Value="64" />
+            <Setter Property="CornerRadius" Value="28" />
+            <Setter Property="WidthRequest" Value="56" />
             <Setter Property="HeightRequest" Value="56" />
             <Setter Property="Padding" Value="0" />
         </Style>
         <Style x:Key="SystemButtonStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="#2A2F3C" />
-            <Setter Property="TextColor" Value="#9AA0B0" />
+            <Setter Property="BackgroundColor" Value="#555555" />
+            <Setter Property="TextColor" Value="#F2F2F2" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="14,6" />
@@ -49,7 +49,7 @@
         <VerticalStackLayout Grid.Row="0" VerticalOptions="Start" HorizontalOptions="End"
                              Margin="12" Spacing="8">
             <Label x:Name="StatusLabel" Text="Running" FontSize="11"
-                   TextColor="#9AA0B0" HorizontalOptions="End" />
+                   TextColor="#F2F2F2" HorizontalOptions="End" />
         </VerticalStackLayout>
 
         <!-- Button unten mittig; Farbe an den Game-Boy-Rahmen angepasst.
@@ -97,7 +97,7 @@
                         <Button x:Name="BtnB" Text="B" Style="{StaticResource ActionButtonStyle}" />
                         <Button x:Name="BtnA" Text="A" Style="{StaticResource ActionButtonStyle}" />
                     </HorizontalStackLayout>
-                    <Label Text="A / B" FontSize="11" TextColor="#9AA0B0"
+                    <Label Text="A / B" FontSize="11" TextColor="#555555"
                            HorizontalOptions="Center" />
                 </VerticalStackLayout>
             </Grid>
