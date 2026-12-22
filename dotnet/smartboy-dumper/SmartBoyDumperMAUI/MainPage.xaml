@@ -131,12 +131,15 @@
 
         </VerticalStackLayout>
 
-        <!-- Platzhalter-Button unten mittig (später durch eigenes Icon ersetzen) -->
+        <!-- Button unten mittig; Farbe an den Game-Boy-Rahmen angepasst.
+             Lädt die Test-ROM im Emulator. -->
         <Button Grid.Row="1"
                 Text="●"
                 FontSize="22"
-                BackgroundColor="{StaticResource PrimaryColor}"
-                TextColor="White"
+                BackgroundColor="#555561"
+                TextColor="#F2EFEA"
+                BorderColor="#BDBAB5"
+                BorderWidth="2"
                 HorizontalOptions="Center"
                 VerticalOptions="Center"
                 WidthRequest="56"

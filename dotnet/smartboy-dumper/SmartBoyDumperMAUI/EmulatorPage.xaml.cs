@@ -11,7 +11,7 @@ namespace SmartBoyDumperMAUI
 {
     public partial class EmulatorPage : ContentPage
     {
-        private readonly string _romPath;
+        private string _romPath;
         private MauiDisplay? _display;
         private MauiController? _controller;
         private MauiSoundOutput? _sound;
@@ -33,6 +33,7 @@ namespace SmartBoyDumperMAUI
         {
             base.OnAppearing();
             MainActivity.SetImmersiveFullscreen(true);
+            Screen.Drawable = _drawable;
             StartEmulator();
         }
 
@@ -101,7 +102,7 @@ namespace SmartBoyDumperMAUI
             }
         }
 
-        private void StopEmulator()
+        private void StopEmulator(bool releaseDrawable = true)
         {
             _cts?.Cancel();
             _cts = null;
@@ -117,8 +118,12 @@ namespace SmartBoyDumperMAUI
             _sound = null;
             _gameboy = null;
             _display = null;
-            Screen.Drawable = null;
-            _drawable.Dispose();
+
+            if (releaseDrawable)
+            {
+                Screen.Drawable = null;
+                _drawable.Dispose();
+            }
         }
 
         private void OnFrameProduced(object sender, int[] frameData)
@@ -147,7 +152,18 @@ namespace SmartBoyDumperMAUI
 
         private async void OnCenterClicked(object? sender, EventArgs e)
         {
-            await DisplayAlertAsync("Button", "Mitte gedrückt", "OK");
+            try
+            {
+                var testRomPath = await BundledRom.PrepareTestRomAsync();
+                StopEmulator(releaseDrawable: false);
+                _romPath = testRomPath;
+                StartEmulator();
+            }
+            catch (Exception ex)
+            {
+                Android.Util.Log.Error("SmartBoy", $"Could not load test ROM: {ex}");
+                await DisplayAlertAsync("ROM error", ex.Message, "OK");
+            }
         }
 
         private void WireControls()

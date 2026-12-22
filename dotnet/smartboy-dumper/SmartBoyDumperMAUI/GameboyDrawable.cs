@@ -1,6 +1,7 @@
 using Android.Graphics;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Graphics.Platform;
+using Color = Microsoft.Maui.Graphics.Color;
 using RectF = Microsoft.Maui.Graphics.RectF;
 
 namespace SmartBoyDumperMAUI
@@ -9,6 +10,17 @@ namespace SmartBoyDumperMAUI
     public class GameboyDrawable : IDrawable, IDisposable
     {
         private const int BufferCount = 3;
+
+        // Case-Farbe (wie im Tizen-Emulator), damit Letterboxing unsichtbar ist.
+        private static readonly Color CaseColor = Color.FromArgb("#C0C0C0");
+        // Dunkler Rand um das LCD, aehnlich dem .screen-border im Tizen-Design.
+        private static readonly Color BezelColor = Color.FromArgb("#505050");
+        private static readonly Color BezelShadowColor = Color.FromArgb("#3A3A3A");
+
+        // Abstand des Bezel-Rahmens zum Spielfeld und zum Bildschirmrand.
+        private const float BezelPadding = 20f;
+        private const float CaseMargin = 8f;
+        private const float BezelRadius = 14f;
 
         private readonly object _sync = new object();
         private readonly Bitmap?[] _bitmaps = new Bitmap?[BufferCount];
@@ -61,7 +73,7 @@ namespace SmartBoyDumperMAUI
         {
             lock (_sync)
             {
-                canvas.FillColor = Colors.Black;
+                canvas.FillColor = CaseColor;
                 canvas.FillRectangle(dirtyRect);
 
                 if (_readyIndex >= 0)
@@ -69,6 +81,10 @@ namespace SmartBoyDumperMAUI
                     _drawIndex = _readyIndex;
                     _readyIndex = -1;
                 }
+
+                // Auch ohne fertigen Frame den abstrakten Rahmen zeichnen, damit
+                // der Bildschirm nicht kurz als graue Flaeche erscheint.
+                DrawFrame(canvas, dirtyRect);
 
                 if (_drawIndex < 0)
                 {
@@ -88,17 +104,59 @@ namespace SmartBoyDumperMAUI
                     return;
                 }
 
-                // AspectFit: das Bild füllt die verfügbare Breite so groß wie
-                // möglich, ohne das Seitenverhältnis zu verzerren. Obenbündig,
-                // damit oben kein Platz verschwendet wird.
-                var scale = Math.Min(dirtyRect.Width / imgWidth, dirtyRect.Height / imgHeight);
+                // Spielfeld so gross wie moeglich innerhalb des Bezel-Rahmens,
+                // zentriert, ohne das Seitenverhaeltnis zu verzerren.
+                var inset = (CaseMargin + BezelPadding) * 2f;
+                var screenW = dirtyRect.Width - inset;
+                var screenH = dirtyRect.Height - inset;
+                if (screenW <= 0 || screenH <= 0)
+                {
+                    return;
+                }
+
+                var scale = Math.Min(screenW / imgWidth, screenH / imgHeight);
                 var drawWidth = imgWidth * scale;
                 var drawHeight = imgHeight * scale;
-                var x = dirtyRect.Left + (dirtyRect.Width - drawWidth) / 2;
-                var y = dirtyRect.Top;
+                var x = dirtyRect.Left + (dirtyRect.Width - drawWidth) / 2f;
+                var y = dirtyRect.Top + (dirtyRect.Height - drawHeight) / 2f;
 
                 canvas.DrawImage(image, x, y, drawWidth, drawHeight);
             }
+        }
+
+        // Abstrakter, duenner Game-Boy-Rahmen (an das Tizen-Design angelehnt):
+        // dunkles Bezel mit abgerundeten Ecken und leichtem Schatten.
+        private static void DrawFrame(ICanvas canvas, RectF dirtyRect)
+        {
+            var bezel = new RectF(
+                dirtyRect.Left + CaseMargin,
+                dirtyRect.Top + CaseMargin,
+                dirtyRect.Width - CaseMargin * 2f,
+                dirtyRect.Height - CaseMargin * 2f);
+
+            if (bezel.Width <= BezelPadding * 2f || bezel.Height <= BezelPadding * 2f)
+            {
+                return;
+            }
+
+            // Schatten (nach unten rechts versetzt)
+            canvas.FillColor = BezelShadowColor;
+            canvas.FillRoundedRectangle(
+                new RectF(bezel.X + 3f, bezel.Y + 3f, bezel.Width, bezel.Height),
+                BezelRadius, BezelRadius);
+
+            canvas.FillColor = BezelColor;
+            canvas.FillRoundedRectangle(bezel, BezelRadius, BezelRadius);
+
+            // Innenkante leicht abdunkeln (Bezel-Vertiefung)
+            var inner = new RectF(
+                bezel.X + 4f,
+                bezel.Y + 4f,
+                bezel.Width - 8f,
+                bezel.Height - 8f);
+            canvas.StrokeColor = BezelShadowColor;
+            canvas.StrokeSize = 2f;
+            canvas.DrawRoundedRectangle(inner, BezelRadius - 2f, BezelRadius - 2f);
         }
 
         public void Dispose()

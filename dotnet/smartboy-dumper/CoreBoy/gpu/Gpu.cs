@@ -81,7 +81,7 @@ namespace CoreBoy.gpu
                 return _lcdc;
             }
 
-            if ((address >= 0xff42 && address <= 0xff45) ||
+            if ((address >= 0xff41 && address <= 0xff45) ||
                 (address >= 0xff47 && address <= 0xff4b) ||
                 address == 0xff4f)
             {
