@@ -19,16 +19,27 @@ namespace CoreBoy.sound
         private readonly SoundModeBase[] _allModes = new SoundModeBase[4];
         private readonly Ram _ram = new Ram(0xff24, 0x03);
         private readonly ISoundOutput _output;
-        private readonly int[] _channels = new int[4];
+        private readonly SoundModeBase _channel1;
+        private readonly SoundModeBase _channel2;
+        private readonly SoundModeBase _channel3;
+        private readonly SoundModeBase _channel4;
         private readonly bool[] _overridenEnabled = {true, true, true, true};
+        private long _sampleAccumulator;
+        private long _leftSum;
+        private long _rightSum;
+        private int _sampleCount;
         private bool _enabled;
 
         public Sound(ISoundOutput output, bool gbc)
         {
-            _allModes[0] = new SoundMode1(gbc);
-            _allModes[1] = new SoundMode2(gbc);
-            _allModes[2] = new SoundMode3(gbc);
-            _allModes[3] = new SoundMode4(gbc);
+            _channel1 = new SoundMode1(gbc);
+            _channel2 = new SoundMode2(gbc);
+            _channel3 = new SoundMode3(gbc);
+            _channel4 = new SoundMode4(gbc);
+            _allModes[0] = _channel1;
+            _allModes[1] = _channel2;
+            _allModes[2] = _channel3;
+            _allModes[3] = _channel4;
             _output = output;
         }
 
@@ -39,32 +50,36 @@ namespace CoreBoy.sound
                 return;
             }
 
-            for (var i = 0; i < _allModes.Length; i++)
-            {
-                var abstractSoundMode = _allModes[i];
-                var channel = abstractSoundMode.Tick();
-                _channels[i] = channel;
-            }
+            var channel1 = _channel1.Tick();
+            var channel2 = _channel2.Tick();
+            var channel3 = _channel3.Tick();
+            var channel4 = _channel4.Tick();
 
             var selection = _ram.GetByte(0xff25);
             var left = 0;
             var right = 0;
-            for (var i = 0; i < 4; i++)
+            if (_overridenEnabled[0])
             {
-                if (!_overridenEnabled[i])
-                {
-                    continue;
-                }
+                if ((selection & 0x10) != 0) left += channel1;
+                if ((selection & 0x01) != 0) right += channel1;
+            }
 
-                if ((selection & (1 << i + 4)) != 0)
-                {
-                    left += _channels[i];
-                }
+            if (_overridenEnabled[1])
+            {
+                if ((selection & 0x20) != 0) left += channel2;
+                if ((selection & 0x02) != 0) right += channel2;
+            }
 
-                if ((selection & (1 << i)) != 0)
-                {
-                    right += _channels[i];
-                }
+            if (_overridenEnabled[2])
+            {
+                if ((selection & 0x40) != 0) left += channel3;
+                if ((selection & 0x04) != 0) right += channel3;
+            }
+
+            if (_overridenEnabled[3])
+            {
+                if ((selection & 0x80) != 0) left += channel4;
+                if ((selection & 0x08) != 0) right += channel4;
             }
 
             left /= 4;
@@ -74,7 +89,22 @@ namespace CoreBoy.sound
             left *= ((volumes >> 4) & 0b111);
             right *= (volumes & 0b111);
 
-            _output.Play((byte) left, (byte) right);
+            _leftSum += left;
+            _rightSum += right;
+            _sampleCount++;
+            _sampleAccumulator += 44100;
+            if (_sampleAccumulator < Gameboy.TicksPerSec)
+            {
+                return;
+            }
+
+            _sampleAccumulator -= Gameboy.TicksPerSec;
+            _output.Play(
+                (byte)(_leftSum / _sampleCount),
+                (byte)(_rightSum / _sampleCount));
+            _leftSum = 0;
+            _rightSum = 0;
+            _sampleCount = 0;
         }
 
         private IAddressSpace GetAddressSpace(int address)
@@ -165,6 +195,10 @@ namespace CoreBoy.sound
 
         private void Start()
         {
+            _sampleAccumulator = 0;
+            _leftSum = 0;
+            _rightSum = 0;
+            _sampleCount = 0;
             for (var i = 0xff10; i <= 0xff25; i++)
             {
                 var v = 0;

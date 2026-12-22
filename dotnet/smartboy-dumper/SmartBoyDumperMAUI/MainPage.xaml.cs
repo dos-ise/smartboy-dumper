@@ -32,16 +32,115 @@ namespace SmartBoyDumperMAUI
             await DisplayAlertAsync("Button", "Mitte gedrückt", "OK");
         }
 
+        private bool _isOpeningRom;
+
         protected override async void OnAppearing()
         {
             base.OnAppearing();
 
-            var romPath = MainActivity.PendingRomPath;
-            if (!string.IsNullOrEmpty(romPath) && File.Exists(romPath))
+            if (_isOpeningRom)
             {
-                MainActivity.PendingRomPath = null;
-                Android.Util.Log.Info("SmartBoy", $"Auto-navigating to emulator: {romPath}");
-                await Navigation.PushAsync(new EmulatorPage(romPath));
+                return;
+            }
+
+            var romPath = MainActivity.PendingRomPath;
+            var base64 = MainActivity.PendingRomBase64;
+            if (string.IsNullOrEmpty(romPath) && string.IsNullOrEmpty(base64))
+            {
+                return;
+            }
+
+            _isOpeningRom = true;
+            MainActivity.PendingRomPath = null;
+            MainActivity.PendingRomBase64 = null;
+            try
+            {
+                string? path = null;
+                if (!string.IsNullOrEmpty(base64))
+                {
+                    path = await Task.Run(() => DecodeRom(base64));
+                }
+                else if (romPath!.StartsWith("content://", StringComparison.Ordinal))
+                {
+                    path = await Task.Run(() => CopyContentRom(romPath));
+                }
+                else
+                {
+                    path = await Task.Run(() => CopyRom(romPath));
+                }
+
+                await Navigation.PushAsync(new EmulatorPage(path));
+            }
+            catch (Exception ex)
+            {
+                Android.Util.Log.Error("SmartBoy", $"Could not load ROM: {ex}");
+                await DisplayAlertAsync("ROM error", ex.Message, "OK");
+            }
+            finally
+            {
+                _isOpeningRom = false;
+            }
+        }
+
+        private static string DecodeRom(string base64)
+        {
+            var bytes = Convert.FromBase64String(base64);
+            ValidateRom(bytes);
+            return WriteRom(bytes);
+        }
+
+        private static string CopyRom(string sourcePath)
+        {
+            var fullSourcePath = Path.GetFullPath(sourcePath);
+            var privatePath = Path.Combine(FileSystem.Current.AppDataDirectory, "roms", "final-rom.gb");
+            if (string.Equals(fullSourcePath, Path.GetFullPath(privatePath), StringComparison.OrdinalIgnoreCase))
+            {
+                var bytes = File.ReadAllBytes(fullSourcePath);
+                ValidateRom(bytes);
+                return privatePath;
+            }
+
+            using (var source = new FileStream(fullSourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var target = new FileStream(privatePath + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                source.CopyTo(target);
+            }
+
+            var bytesFromFile = File.ReadAllBytes(privatePath + ".tmp");
+            ValidateRom(bytesFromFile);
+            File.Move(privatePath + ".tmp", privatePath, true);
+            return privatePath;
+        }
+
+        private static string CopyContentRom(string uri)
+        {
+            var privatePath = Path.Combine(FileSystem.Current.AppDataDirectory, "roms", "final-rom.gb");
+            using (var source = global::Android.App.Application.Context.ContentResolver.OpenInputStream(global::Android.Net.Uri.Parse(uri)))
+            using (var target = new FileStream(privatePath + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                source!.CopyTo(target);
+            }
+
+            var bytes = File.ReadAllBytes(privatePath + ".tmp");
+            ValidateRom(bytes);
+            File.Move(privatePath + ".tmp", privatePath, true);
+            return privatePath;
+        }
+
+        private static string WriteRom(byte[] bytes)
+        {
+            var privatePath = Path.Combine(FileSystem.Current.AppDataDirectory, "roms", "final-rom.gb");
+            Directory.CreateDirectory(Path.GetDirectoryName(privatePath)!);
+            File.WriteAllBytes(privatePath + ".tmp", bytes);
+            File.Move(privatePath + ".tmp", privatePath, true);
+            return privatePath;
+        }
+
+        private static void ValidateRom(byte[] bytes)
+        {
+            if (bytes.Length < 0x150)
+            {
+                throw new InvalidDataException($"ROM is incomplete: {bytes.Length} bytes; at least 336 bytes are required.");
             }
         }
 

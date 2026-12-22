@@ -113,8 +113,8 @@ namespace CoreBoy.gpu
         private int GetColor(int priority, int palette, int color)
         {
             return priority >= 0 && priority < 10
-                ? _oamPalette.GetPalette(palette)[color]
-                : _bgPalette.GetPalette(palette)[color];
+                ? _oamPalette.GetColor(palette, color)
+                : _bgPalette.GetColor(palette, color);
         }
     }
 }

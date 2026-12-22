@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Threading;
 using CoreBoy.controller;
 using CoreBoy.cpu;
@@ -30,6 +31,7 @@ namespace CoreBoy
         private readonly SerialPort _serialPort;
 
         private readonly bool _gbc;
+        private bool _lcdDisabled;
 
         public Gameboy(
             GameboyOptions options, 
@@ -53,6 +55,7 @@ namespace CoreBoy
             _dma = new Dma(Mmu, oamRam, SpeedMode);
             _gpu = new Gpu(display, interruptManager, _dma, oamRam, _gbc);
             _hdma = new Hdma(Mmu);
+            _hdma.OnLcdSwitch(_gpu.IsLcdEnabled());
             _sound = new Sound(soundOutput, _gbc);
             _serialPort = new SerialPort(interruptManager, serialEndpoint, SpeedMode);
 
@@ -110,45 +113,36 @@ namespace CoreBoy
 
         public void Run(CancellationToken token)
         {
-            var requestedScreenRefresh = false;
-            var lcdDisabled = false;
+            var nextFrameDue = Stopwatch.GetTimestamp();
+            var frameTicks = TicksPerSec / 60;
 
             while (!token.IsCancellationRequested)
             {
                 if (Pause)
                 {
-                    Thread.Sleep(1000);
+                    Thread.Sleep(10);
+                    nextFrameDue = Stopwatch.GetTimestamp();
                     continue;
                 }
 
-                var newMode = Tick();
-                if (newMode.HasValue)
+                for (var tick = 0; tick < frameTicks && !token.IsCancellationRequested; tick++)
                 {
-                    _hdma.OnGpuUpdate(newMode.Value);
+                    Tick();
                 }
 
-                if (!lcdDisabled && !_gpu.IsLcdEnabled())
+                nextFrameDue += Stopwatch.Frequency / 60;
+                var remaining = nextFrameDue - Stopwatch.GetTimestamp();
+                if (remaining > 0)
                 {
-                    lcdDisabled = true;
-                    _display.RequestRefresh();
-                    _hdma.OnLcdSwitch(false);
+                    var sleepMilliseconds = (int)(remaining * 1000.0 / Stopwatch.Frequency);
+                    if (sleepMilliseconds > 0)
+                    {
+                        Thread.Sleep(sleepMilliseconds);
+                    }
                 }
-                else if (newMode == Gpu.Mode.VBlank)
+                else if (remaining < -Stopwatch.Frequency)
                 {
-                    requestedScreenRefresh = true;
-                    _display.RequestRefresh();
-                }
-
-                if (lcdDisabled && _gpu.IsLcdEnabled())
-                {
-                    lcdDisabled = false;
-                    _display.WaitForRefresh();
-                    _hdma.OnLcdSwitch(true);
-                }
-                else if (requestedScreenRefresh && newMode == Gpu.Mode.OamSearch)
-                {
-                    requestedScreenRefresh = false;
-                    _display.WaitForRefresh();
+                    nextFrameDue = Stopwatch.GetTimestamp();
                 }
             }
         }
@@ -168,7 +162,30 @@ namespace CoreBoy
             _dma.Tick();
             _sound.Tick();
             _serialPort.Tick();
-            return _gpu.Tick();
+            var newMode = _gpu.Tick();
+            if (newMode.HasValue)
+            {
+                _hdma.OnGpuUpdate(newMode.Value);
+            }
+
+            if (!_lcdDisabled && !_gpu.IsLcdEnabled())
+            {
+                _lcdDisabled = true;
+                _hdma.OnLcdSwitch(false);
+                _display.RequestRefresh();
+            }
+            else if (_lcdDisabled && _gpu.IsLcdEnabled())
+            {
+                _lcdDisabled = false;
+                _hdma.OnLcdSwitch(true);
+            }
+
+            if (newMode == Gpu.Mode.VBlank)
+            {
+                _display.RequestRefresh();
+            }
+
+            return newMode;
         }
     }
 }

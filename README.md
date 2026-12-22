@@ -91,6 +91,9 @@ dumper. Audio output is not yet wired up.
 CoreBoy is licensed under the MIT License; see
 `dotnet/smartboy-dumper/CoreBoy/NOTICE.md`.
 
+For Debug builds, the MAUI app includes the experimental DevFlow agent. See
+[`DOTNET_DEVFLOW.md`](DOTNET_DEVFLOW.md) for installation, Android setup, and usage.
+
 ## License
 
 GNU GPL v3+

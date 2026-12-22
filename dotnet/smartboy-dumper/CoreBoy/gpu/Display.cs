@@ -2,7 +2,7 @@ using CoreBoy.gui;
 
 namespace CoreBoy.gpu
 {
-    public delegate void FrameProducedEventHandler(object sender, byte[] frameData);
+    public delegate void FrameProducedEventHandler(object sender, int[] frameData);
 
     public interface IDisplay : IRunnable
     {

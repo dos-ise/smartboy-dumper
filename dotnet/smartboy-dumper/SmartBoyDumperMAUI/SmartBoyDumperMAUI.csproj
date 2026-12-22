@@ -15,6 +15,7 @@
 		<ApplicationVersion>6</ApplicationVersion>
 
 		<WindowsPackageType>None</WindowsPackageType>
+		<EmbedAssembliesIntoApk Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">true</EmbedAssembliesIntoApk>
 
 		<!-- R8 shrinker/obfuscator: required for Google Play DEX code-optimization requirements -->
 		<AndroidLinkTool Condition="'$(Configuration)' == 'Release'">r8</AndroidLinkTool>
@@ -53,6 +54,7 @@
 		<PackageReference Include="CommunityToolkit.Maui" Version="18.0.0" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Maui.DevFlow.Agent" Version="0.1.0-preview.18.26618.3" />
 		<PackageReference Include="UsbSerialForAndroid" Version="2.0.1" />
 		<PackageReference Include="Xamarin.AndroidX.DocumentFile" Version="1.1.0.4" />
 	</ItemGroup>

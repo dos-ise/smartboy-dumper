@@ -44,14 +44,10 @@
              physisch verdeckt. -->
         <GraphicsView x:Name="Screen" Grid.Row="0" />
 
-        <!-- Kleines Overlay für Pause und Status; nimmt keinen Platz weg,
+        <!-- Status-Overlay; nimmt keinen Platz weg,
              damit das Spielbild den oberen sichtbaren Bereich füllt. -->
         <VerticalStackLayout Grid.Row="0" VerticalOptions="Start" HorizontalOptions="End"
                              Margin="12" Spacing="8">
-            <Button x:Name="PauseButton" Text="Pause"
-                    BackgroundColor="#80000000" TextColor="White"
-                    FontSize="14" FontAttributes="Bold" CornerRadius="10"
-                    Padding="14,6" HeightRequest="40" />
             <Label x:Name="StatusLabel" Text="Running" FontSize="11"
                    TextColor="#9AA0B0" HorizontalOptions="End" />
         </VerticalStackLayout>

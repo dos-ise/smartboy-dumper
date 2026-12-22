@@ -10,22 +10,27 @@ using GbButton = CoreBoy.controller.Button;
 
 namespace SmartBoyDumperMAUI;
 
-[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTop, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
+[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTop, ScreenOrientation = ScreenOrientation.Portrait, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 [IntentFilter(new[] { UsbManager.ActionUsbDeviceAttached })]
 [MetaData(UsbManager.ActionUsbDeviceAttached, Resource = "@xml/device_filter")]
 public class MainActivity : MauiAppCompatActivity
 {
-    // Wenn die App über einen Intent mit dem Extra "rom_path" gestartet wird
-    // (z.B. zum Testen einer ROM), merken wir uns den Pfad hier, damit die
-    // MainPage ihn beim Erscheinen laden kann.
     public static string? PendingRomPath { get; set; }
+    public static string? PendingRomBase64 { get; set; }
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
-        // Vor base.OnCreate setzen, damit die MainPage.OnAppearing den Pfad
-        // schon vorfindet (MAUI erstellt die Page innerhalb von base.OnCreate).
         PendingRomPath = Intent?.GetStringExtra("rom_path");
+        PendingRomBase64 = Intent?.GetStringExtra("rom_base64");
         base.OnCreate(savedInstanceState);
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        Intent = intent;
+        PendingRomPath = intent?.GetStringExtra("rom_path");
+        PendingRomBase64 = intent?.GetStringExtra("rom_base64");
     }
 
     private static bool _immersiveFullscreen;

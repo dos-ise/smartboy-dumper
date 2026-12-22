@@ -57,8 +57,8 @@ namespace CoreBoy.cpu
 
         public Cpu(IAddressSpace addressSpace, InterruptManager interruptManager, Gpu gpu, IDisplay display, SpeedMode speedMode)
         {
-            _opcodes = new Opcodes();
             Registers = new Registers();
+            _opcodes = new Opcodes();
             _addressSpace = addressSpace;
             _interruptManager = interruptManager;
             _gpu = gpu;

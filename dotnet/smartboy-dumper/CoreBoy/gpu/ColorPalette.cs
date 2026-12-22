@@ -84,9 +84,9 @@ namespace CoreBoy.gpu
             return (color >> 8) & 0xff;
         }
 
-        public int[] GetPalette(int index)
+        public int GetColor(int palette, int color)
         {
-            return _palettes[index].ToArray();
+            return _palettes[palette][color];
         }
 
         public override string ToString()
@@ -96,7 +96,7 @@ namespace CoreBoy.gpu
             {
                 b.Append(i).Append(": ");
 
-                var palette = GetPalette(i);
+                var palette = _palettes[i];
 
                 foreach (var c in palette)
                 {

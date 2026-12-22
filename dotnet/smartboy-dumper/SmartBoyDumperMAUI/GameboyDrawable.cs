@@ -1,16 +1,25 @@
+using Android.Graphics;
 using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Graphics.Platform;
+using RectF = Microsoft.Maui.Graphics.RectF;
 
 namespace SmartBoyDumperMAUI
 {
     // Zeichnet den aktuellen Gameboy-Frame auf den GraphicsView.
-    public class GameboyDrawable : IDrawable
+    public class GameboyDrawable : IDrawable, IDisposable
     {
-        private Microsoft.Maui.Graphics.IImage? _image;
+        private PlatformImage? _image;
+        private Bitmap? _bitmap;
 
-        public void SetImage(Microsoft.Maui.Graphics.IImage image)
+        public void SetPixels(int[] pixels)
         {
-            _image?.Dispose();
-            _image = image;
+            if (_bitmap == null)
+            {
+                _bitmap = Bitmap.CreateBitmap(MauiDisplay.DisplayWidth, MauiDisplay.DisplayHeight, Bitmap.Config.Argb8888!);
+                _image = new PlatformImage(_bitmap);
+            }
+
+            _bitmap.SetPixels(pixels, 0, MauiDisplay.DisplayWidth, 0, 0, MauiDisplay.DisplayWidth, MauiDisplay.DisplayHeight);
         }
 
         public void Draw(ICanvas canvas, RectF dirtyRect)
@@ -40,6 +49,13 @@ namespace SmartBoyDumperMAUI
             var y = dirtyRect.Top;
 
             canvas.DrawImage(_image, x, y, drawWidth, drawHeight);
+        }
+
+        public void Dispose()
+        {
+            _image?.Dispose();
+            _image = null;
+            _bitmap = null;
         }
     }
 }

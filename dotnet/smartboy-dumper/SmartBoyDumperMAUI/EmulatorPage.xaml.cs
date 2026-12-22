@@ -18,7 +18,6 @@ namespace SmartBoyDumperMAUI
         private Gameboy? _gameboy;
         private CancellationTokenSource? _cts;
         private readonly GameboyDrawable _drawable;
-        private bool _paused;
 
         public EmulatorPage(string romPath)
         {
@@ -28,7 +27,6 @@ namespace SmartBoyDumperMAUI
             _drawable = new GameboyDrawable();
             Screen.Drawable = _drawable;
             WireControls();
-            PauseButton.Clicked += PauseButton_Clicked;
         }
 
         protected override void OnAppearing()
@@ -67,9 +65,31 @@ namespace SmartBoyDumperMAUI
 
                 _cts = new CancellationTokenSource();
                 var token = _cts.Token;
+                var display = _display;
+                var gameboy = _gameboy;
 
-                Task.Run(() => _display.Run(token), token);
-                Task.Run(() => _gameboy.Run(token), token);
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        display.Run(token);
+                    }
+                    catch (Exception ex)
+                    {
+                        Android.Util.Log.Error("SmartBoy", $"Display stopped: {ex}");
+                    }
+                }, token);
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        gameboy.Run(token);
+                    }
+                    catch (Exception ex)
+                    {
+                        Android.Util.Log.Error("SmartBoy", $"Emulation stopped: {ex}");
+                    }
+                }, token);
 
                 Android.Util.Log.Info("SmartBoy", $"Emulator started: {_romPath}");
                 StatusLabel.Text = "Running";
@@ -89,7 +109,6 @@ namespace SmartBoyDumperMAUI
             if (_display != null)
             {
                 _display.OnFrameProduced -= OnFrameProduced;
-                _display = null;
             }
 
             MauiController.Current = null;
@@ -97,22 +116,31 @@ namespace SmartBoyDumperMAUI
             _sound?.Stop();
             _sound = null;
             _gameboy = null;
+            _display = null;
+            Screen.Drawable = null;
+            _drawable.Dispose();
         }
 
-        private void OnFrameProduced(object sender, byte[] frameData)
+        private void OnFrameProduced(object sender, int[] frameData)
         {
+            var display = (MauiDisplay)sender;
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 try
                 {
-                    using var ms = new MemoryStream(frameData);
-                    var image = PlatformImage.FromStream(ms, ImageFormat.Bmp);
-                    _drawable.SetImage(image);
-                    Screen.Invalidate();
+                    if (ReferenceEquals(_display, display))
+                    {
+                        _drawable.SetPixels(frameData);
+                        Screen.Invalidate();
+                    }
                 }
                 catch (Exception)
                 {
                     // Ein fehlerhafter Frame darf den Emulator nicht stoppen.
+                }
+                finally
+                {
+                    display.ReleaseFrame(frameData);
                 }
             });
         }
@@ -120,19 +148,6 @@ namespace SmartBoyDumperMAUI
         private async void OnCenterClicked(object? sender, EventArgs e)
         {
             await DisplayAlertAsync("Button", "Mitte gedrückt", "OK");
-        }
-
-        private void PauseButton_Clicked(object? sender, EventArgs e)
-        {
-            if (_gameboy == null)
-            {
-                return;
-            }
-
-            _paused = !_paused;
-            _gameboy.Pause = _paused;
-            PauseButton.Text = _paused ? "Resume" : "Pause";
-            StatusLabel.Text = _paused ? "Paused" : "Running";
         }
 
         private void WireControls()
