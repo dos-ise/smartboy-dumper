@@ -553,7 +553,24 @@ namespace CoreBoy.cpu.opcode
             return this;
         }
 
-        public Opcode Build() => new Opcode(this);
+        public Opcode Build()
+        {
+            var opcode = new Opcode(this);
+            foreach (var op in opcode.Ops)
+            {
+                op.ReadsMemoryFlag = op.ReadsMemory();
+                op.WritesMemoryFlag = op.WritesMemory();
+                op.ForceFinishFlag = op.ForceFinishCycle();
+                op.MayCauseOemBug = op.GetType().Name is "AluOp3" or "AluHLOp" or "PopOp2";
+                op.HasSwitchInterrupts = op is SwitchInterruptsOp;
+                if (op is ProceedIfOp)
+                {
+                    op.AlwaysProceeds = false;
+                }
+            }
+
+            return opcode;
+        }
 
         public override string ToString() => _label;
 

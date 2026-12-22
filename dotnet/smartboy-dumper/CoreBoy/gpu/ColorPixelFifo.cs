@@ -30,79 +30,63 @@ namespace CoreBoy.gpu
 
         public void Enqueue8Pixels(int[] pixelLine, TileAttributes tileAttributes)
         {
-            foreach (var p in pixelLine)
+            var palette = tileAttributes.GetColorPaletteIndex();
+            var priority = tileAttributes.IsPriority() ? 100 : -1;
+            for (var i = 0; i < 8; i++)
             {
-                _pixels.Enqueue(p);
-                _palettes.Enqueue(tileAttributes.GetColorPaletteIndex());
-                _priorities.Enqueue(tileAttributes.IsPriority() ? 100 : -1);
+                _pixels.Enqueue(pixelLine[i]);
+                _palettes.Enqueue(palette);
+                _priorities.Enqueue(priority);
             }
         }
 
-        /*
-        lcdc.0
-    
-        when 0 => sprites are always displayed on top of the bg
-    
-        bg tile attribute.7
-    
-        when 0 => use oam priority bit
-        when 1 => bg priority
-    
-        sprite attribute.7
-    
-        when 0 => sprite above bg
-        when 1 => sprite above bg color 0
-         */
-
         public void SetOverlay(int[] pixelLine, int offset, TileAttributes spriteAttr, int oamIndex)
         {
+            var spritePriority = spriteAttr.IsPriority();
+            var spritePalette = spriteAttr.GetColorPaletteIndex();
+            var bgAndWindowDisplay = _lcdc.IsBgAndWindowDisplay();
+
             for (var j = offset; j < pixelLine.Length; j++)
             {
                 var p = pixelLine[j];
                 var i = j - offset;
                 if (p == 0)
                 {
-                    continue; // color 0 is always transparent
+                    continue;
                 }
 
                 var oldPriority = _priorities.Get(i);
-
                 var put = false;
-                if ((oldPriority == -1 || oldPriority == 100) && !_lcdc.IsBgAndWindowDisplay())
+                if ((oldPriority == -1 || oldPriority == 100) && !bgAndWindowDisplay)
                 {
-                    // this one takes precedence
                     put = true;
                 }
                 else if (oldPriority == 100)
                 {
-                    // bg with priority
                     put = _pixels.Get(i) == 0;
                 }
-                else if (oldPriority == -1 && !spriteAttr.IsPriority())
+                else if (oldPriority == -1 && !spritePriority)
                 {
-                    // bg without priority
                     put = true;
                 }
-                else if (oldPriority == -1 && spriteAttr.IsPriority() && _pixels.Get(i) == 0)
+                else if (oldPriority == -1 && spritePriority && _pixels.Get(i) == 0)
                 {
-                    // bg without priority
                     put = true;
                 }
                 else if (oldPriority >= 0 && oldPriority < 10)
                 {
-                    // other sprite
                     put = oldPriority > oamIndex;
                 }
 
                 if (put)
                 {
                     _pixels.Set(i, p);
-                    _palettes.Set(i, spriteAttr.GetColorPaletteIndex());
+                    _palettes.Set(i, spritePalette);
                     _priorities.Set(i, oamIndex);
                 }
             }
         }
-        
+
         public void Clear()
         {
             _pixels.Clear();
@@ -113,8 +97,8 @@ namespace CoreBoy.gpu
         private int GetColor(int priority, int palette, int color)
         {
             return priority >= 0 && priority < 10
-                ? _oamPalette.GetPalette(palette)[color]
-                : _bgPalette.GetPalette(palette)[color];
+                ? _oamPalette.GetColor(palette, color)
+                : _bgPalette.GetColor(palette, color);
         }
     }
 }

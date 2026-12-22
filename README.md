@@ -86,10 +86,14 @@ The .NET MAUI app embeds the
 (see `dotnet/smartboy-dumper/CoreBoy/`) so dumped ROMs can be played directly
 on the device, without relying on an external emulator app. Save games are
 stored next to the ROM as `<name>.sav` in the raw SRAM format produced by the
-dumper. Audio output is not yet wired up.
+dumper. Audio is played through the platform audio output (44.1 kHz stereo
+16-bit PCM with a DC blocker on Android).
 
 CoreBoy is licensed under the MIT License; see
 `dotnet/smartboy-dumper/CoreBoy/NOTICE.md`.
+
+For Debug builds, the MAUI app includes the experimental DevFlow agent. See
+[`DOTNET_DEVFLOW.md`](DOTNET_DEVFLOW.md) for installation, Android setup, and usage.
 
 ## License
 

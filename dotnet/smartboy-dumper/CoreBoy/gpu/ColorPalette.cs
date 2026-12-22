@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Text;
 
 namespace CoreBoy.gpu
@@ -11,22 +10,10 @@ namespace CoreBoy.gpu
         private int _index;
         private bool _autoIncrement;
 
-        private readonly List<List<int>> _palettes;
+        private readonly int[] _palettes = new int[8 * 4];
 
         public ColorPalette(int offset)
         {
-            _palettes = new List<List<int>>();
-            for (var x = 0; x < 8; x++)
-            {
-                var row = new List<int>(4);
-                for (var y = 0; y < 4; y++)
-                {
-                    row.Add(0);
-                }
-
-                _palettes.Add(row);
-            }
-
             _indexAddress = offset;
             _dataAddress = offset + 1;
         }
@@ -42,8 +29,9 @@ namespace CoreBoy.gpu
             }
             else if (address == _dataAddress)
             {
-                var color = _palettes[_index / 8][(_index % 8) / 2];
-                if (_index % 2 == 0)
+                var slot = ((_index / 8) * 4) + ((_index % 8) / 2);
+                var color = _palettes[slot];
+                if ((_index & 1) == 0)
                 {
                     color = (color & 0xff00) | value;
                 }
@@ -51,7 +39,7 @@ namespace CoreBoy.gpu
                 {
                     color = (color & 0x00ff) | (value << 8);
                 }
-                _palettes[_index / 8][(_index % 8) / 2] = color;
+                _palettes[slot] = color;
                 if (_autoIncrement)
                 {
                     _index = (_index + 1) & 0x3f;
@@ -75,8 +63,8 @@ namespace CoreBoy.gpu
                 throw new ArgumentException();
             }
 
-            var color = _palettes[_index / 8][(_index % 8) / 2];
-            if (_index % 2 == 0)
+            var color = _palettes[((_index / 8) * 4) + ((_index % 8) / 2)];
+            if ((_index & 1) == 0)
             {
                 return color & 0xff;
             }
@@ -84,10 +72,7 @@ namespace CoreBoy.gpu
             return (color >> 8) & 0xff;
         }
 
-        public int[] GetPalette(int index)
-        {
-            return _palettes[index].ToArray();
-        }
+        public int GetColor(int palette, int color) => _palettes[(palette * 4) + color];
 
         public override string ToString()
         {
@@ -95,12 +80,9 @@ namespace CoreBoy.gpu
             for (var i = 0; i < 8; i++)
             {
                 b.Append(i).Append(": ");
-
-                var palette = GetPalette(i);
-
-                foreach (var c in palette)
+                for (var c = 0; c < 4; c++)
                 {
-                    b.Append($"{c:X4}").Append(' ');
+                    b.Append($"{_palettes[(i * 4) + c]:X4}").Append(' ');
                 }
 
                 b[^1] = '\n';
@@ -111,12 +93,9 @@ namespace CoreBoy.gpu
 
         public void FillWithFf()
         {
-            for (var i = 0; i < 8; i++)
+            for (var i = 0; i < _palettes.Length; i++)
             {
-                for (var j = 0; j < 4; j++)
-                {
-                    _palettes[i][j] = 0x7fff;
-                }
+                _palettes[i] = 0x7fff;
             }
         }
     }

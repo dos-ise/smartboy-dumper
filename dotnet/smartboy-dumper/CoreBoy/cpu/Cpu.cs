@@ -54,24 +54,33 @@ namespace CoreBoy.cpu
         private int _clockCycle;
         private bool _haltBugMode;
         private readonly Opcodes _opcodes;
+        private int _speed = 1;
+        private int _cyclesPerInstruction = 4;
 
         public Cpu(IAddressSpace addressSpace, InterruptManager interruptManager, Gpu gpu, IDisplay display, SpeedMode speedMode)
         {
-            _opcodes = new Opcodes();
             Registers = new Registers();
+            _opcodes = new Opcodes();
             _addressSpace = addressSpace;
             _interruptManager = interruptManager;
             _gpu = gpu;
             _display = display;
             _speedMode = speedMode;
+            _speed = speedMode.GetSpeedMode();
+            _cyclesPerInstruction = 4 / _speed;
+            speedMode.SpeedChanged += OnSpeedChanged;
+        }
+
+        private void OnSpeedChanged()
+        {
+            _speed = _speedMode.GetSpeedMode();
+            _cyclesPerInstruction = 4 / _speed;
         }
 
         public void Tick()
         {
             _clockCycle++;
-            var speed = _speedMode.GetSpeedMode();
-
-            if (_clockCycle >= (4 / speed))
+            if (_clockCycle >= _cyclesPerInstruction)
             {
                 _clockCycle = 0;
             }
@@ -222,7 +231,7 @@ namespace CoreBoy.cpu
                         if (_opIndex < _ops.Count)
                         {
                             var op = _ops[_opIndex];
-                            var opAccessesMemory = op.ReadsMemory() || op.WritesMemory();
+                            var opAccessesMemory = op.ReadsMemoryFlag || op.WritesMemoryFlag;
                             if (accessedMemory && opAccessesMemory)
                             {
                                 return;
@@ -230,22 +239,28 @@ namespace CoreBoy.cpu
 
                             _opIndex++;
 
-                            var corruptionType = op.CausesOemBug(Registers, _opContext);
-                            if (corruptionType != null)
+                            if (op.MayCauseOemBug)
                             {
-                                HandleSpriteBug(corruptionType.Value);
+                                var corruptionType = op.CausesOemBug(Registers, _opContext);
+                                if (corruptionType != null)
+                                {
+                                    HandleSpriteBug(corruptionType.Value);
+                                }
                             }
-                            
-                            _opContext = op.Execute(Registers, _addressSpace, _operand, _opContext);
-                            op.SwitchInterrupts(_interruptManager);
 
-                            if (!op.Proceed(Registers))
+                            _opContext = op.Execute(Registers, _addressSpace, _operand, _opContext);
+                            if (op.HasSwitchInterrupts)
+                            {
+                                op.SwitchInterrupts(_interruptManager);
+                            }
+
+                            if (!op.AlwaysProceeds && !op.Proceed(Registers))
                             {
                                 _opIndex = _ops.Count;
                                 break;
                             }
 
-                            if (op.ForceFinishCycle())
+                            if (op.ForceFinishFlag)
                             {
                                 return;
                             }
@@ -285,7 +300,7 @@ namespace CoreBoy.cpu
                 case State.IRQ_READ_IE:
                     _interruptEnabled = _addressSpace.GetByte(0xffff);
                     _requestedIrq = null;
-                    foreach (var irq in InterruptManager.InterruptType.Values())
+                    foreach (var irq in InterruptManager.InterruptType.All)
                     {
                         if ((_interruptFlag & _interruptEnabled & (1 << irq.Ordinal)) != 0)
                         {
@@ -361,3 +376,5 @@ namespace CoreBoy.cpu
         }
     }
 }
+
+

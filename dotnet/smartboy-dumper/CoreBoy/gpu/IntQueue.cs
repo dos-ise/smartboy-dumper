@@ -2,11 +2,6 @@ using System;
 
 namespace CoreBoy.gpu
 {
-    // Fixed-capacity circular buffer of ints with O(1) Enqueue/Dequeue/Get/Set.
-    // The previous implementation backed these with System.Collections.Generic.Queue,
-    // whose Get/Set called ToArray() on every access, allocating a new array (and for
-    // Set, a whole new queue) per call. That allocation was the dominant cost during
-    // sprite rendering and is replaced here with a plain int[] ring buffer.
     public class IntQueue
     {
         private int[] _buffer;
@@ -29,7 +24,13 @@ namespace CoreBoy.gpu
                 Grow();
             }
 
-            var tail = (_head + _count) % _buffer.Length;
+            var tail = _head + _count;
+            var length = _buffer.Length;
+            if (tail >= length)
+            {
+                tail -= length;
+            }
+
             _buffer[tail] = value;
             _count++;
         }
@@ -42,29 +43,44 @@ namespace CoreBoy.gpu
             }
 
             var value = _buffer[_head];
-            _head = (_head + 1) % _buffer.Length;
+            var next = _head + 1;
+            _head = next == _buffer.Length ? 0 : next;
             _count--;
             return value;
         }
 
         public int Get(int index)
         {
-            if (index < 0 || index >= _count)
+            if ((uint)index >= (uint)_count)
             {
                 throw new ArgumentOutOfRangeException(nameof(index));
             }
 
-            return _buffer[(_head + index) % _buffer.Length];
+            var position = _head + index;
+            var length = _buffer.Length;
+            if (position >= length)
+            {
+                position -= length;
+            }
+
+            return _buffer[position];
         }
 
         public void Set(int index, int value)
         {
-            if (index < 0 || index >= _count)
+            if ((uint)index >= (uint)_count)
             {
                 throw new ArgumentOutOfRangeException(nameof(index));
             }
 
-            _buffer[(_head + index) % _buffer.Length] = value;
+            var position = _head + index;
+            var length = _buffer.Length;
+            if (position >= length)
+            {
+                position -= length;
+            }
+
+            _buffer[position] = value;
         }
 
         public void Clear()
@@ -78,7 +94,13 @@ namespace CoreBoy.gpu
             var newBuffer = new int[_buffer.Length * 2];
             for (var i = 0; i < _count; i++)
             {
-                newBuffer[i] = _buffer[(_head + i) % _buffer.Length];
+                var position = _head + i;
+                if (position >= _buffer.Length)
+                {
+                    position -= _buffer.Length;
+                }
+
+                newBuffer[i] = _buffer[position];
             }
 
             _buffer = newBuffer;

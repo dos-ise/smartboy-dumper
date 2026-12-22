@@ -1,11 +1,12 @@
+using System;
 using System.Threading;
 using CoreBoy.gpu;
 using CoreBoy.gui;
 
 namespace SmartBoyDumperMAUI
 {
-    // Sammelt die von CoreBoy erzeugten Pixel und liefert pro Frame ein
-    // 24-Bit-BMP über das OnFrameProduced-Event an die UI.
+    // Sammelt die von CoreBoy erzeugten Pixel und übergibt pro Frame einen
+    // opaken ARGB-Pixelpuffer an die UI.
     public class MauiDisplay : IDisplay
     {
         public static readonly int DisplayWidth = 160;
@@ -13,9 +14,11 @@ namespace SmartBoyDumperMAUI
 
         public static readonly int[] Colors = { 0xe6f8da, 0x99c886, 0x437969, 0x051f2a };
 
-        private readonly int[] _rgb;
+        private int[] _rgb;
+        private int[] _publishedFrame;
         private readonly object _lockObject = new object();
         private bool _doRefresh;
+        private bool _frameInUse;
         private int _i;
 
         public bool Enabled { get; set; }
@@ -24,17 +27,23 @@ namespace SmartBoyDumperMAUI
         public MauiDisplay()
         {
             _rgb = new int[DisplayWidth * DisplayHeight];
+            _publishedFrame = new int[DisplayWidth * DisplayHeight];
         }
 
         public void PutDmgPixel(int color)
         {
-            _rgb[_i++] = Colors[color];
-            _i = _i % _rgb.Length;
+            if (_i < _rgb.Length)
+            {
+                _rgb[_i++] = Colors[color] | unchecked((int)0xff000000);
+            }
         }
 
         public void PutColorPixel(int gbcRgb)
         {
-            _rgb[_i++] = TranslateGbcRgb(gbcRgb);
+            if (_i < _rgb.Length)
+            {
+                _rgb[_i++] = TranslateGbcRgb(gbcRgb) | unchecked((int)0xff000000);
+            }
         }
 
         public static int TranslateGbcRgb(int gbcRgb)
@@ -70,11 +79,6 @@ namespace SmartBoyDumperMAUI
 
         public void Run(CancellationToken token)
         {
-            lock (_lockObject)
-            {
-                _doRefresh = false;
-            }
-
             Enabled = true;
 
             while (!token.IsCancellationRequested)
@@ -86,18 +90,21 @@ namespace SmartBoyDumperMAUI
                         Monitor.Wait(_lockObject, 100);
                     }
 
-                    if (!_doRefresh)
+                    if (token.IsCancellationRequested)
                     {
                         break;
                     }
                 }
 
-                RefreshScreen();
+                if (!RefreshScreen(token))
+                {
+                    break;
+                }
 
                 lock (_lockObject)
                 {
                     _doRefresh = false;
-                    Monitor.Pulse(_lockObject);
+                    Monitor.PulseAll(_lockObject);
                 }
             }
 
@@ -109,71 +116,52 @@ namespace SmartBoyDumperMAUI
             }
         }
 
-        private void RefreshScreen()
+        private bool RefreshScreen(CancellationToken token)
         {
-            var bytes = ToBmp(_rgb);
-            OnFrameProduced?.Invoke(this, bytes);
-            _i = 0;
-        }
-
-        // Erzeugt ein 24-Bit-BMP (unten nach oben, BGR) aus dem RGB-Array.
-        private static byte[] ToBmp(int[] rgb)
-        {
-            var width = DisplayWidth;
-            var height = DisplayHeight;
-            var rowSize = (width * 3 + 3) & ~3;
-            var dataSize = rowSize * height;
-            var fileSize = 54 + dataSize;
-            var bmp = new byte[fileSize];
-
-            bmp[0] = (byte)'B';
-            bmp[1] = (byte)'M';
-            WriteInt32(bmp, 2, fileSize);
-            WriteInt32(bmp, 10, 54);
-
-            WriteInt32(bmp, 14, 40);
-            WriteInt32(bmp, 18, width);
-            WriteInt32(bmp, 22, height);
-            WriteInt16(bmp, 26, 1);
-            WriteInt16(bmp, 28, 24);
-            WriteInt32(bmp, 30, 0);
-            WriteInt32(bmp, 34, dataSize);
-            WriteInt32(bmp, 38, 2835);
-            WriteInt32(bmp, 42, 2835);
-            WriteInt32(bmp, 46, 0);
-            WriteInt32(bmp, 50, 0);
-
-            var offset = 54;
-            for (var y = height - 1; y >= 0; y--)
+            int[] frame;
+            lock (_lockObject)
             {
-                var rowStart = y * width;
-                var rowOffset = offset;
-                for (var x = 0; x < width; x++)
+                while (_frameInUse && !token.IsCancellationRequested)
                 {
-                    var pixel = rgb[rowStart + x];
-                    bmp[rowOffset++] = (byte)(pixel & 0xff);
-                    bmp[rowOffset++] = (byte)((pixel >> 8) & 0xff);
-                    bmp[rowOffset++] = (byte)((pixel >> 16) & 0xff);
+                    Monitor.Wait(_lockObject, 100);
                 }
 
-                offset += rowSize;
+                if (token.IsCancellationRequested)
+                {
+                    return false;
+                }
+
+                frame = _rgb;
+                _rgb = _publishedFrame;
+                _publishedFrame = frame;
+                _frameInUse = true;
+                _i = 0;
             }
 
-            return bmp;
+            var handler = OnFrameProduced;
+            if (handler == null)
+            {
+                ReleaseFrame(frame);
+            }
+            else
+            {
+                handler(this, frame);
+            }
+
+            return true;
         }
 
-        private static void WriteInt32(byte[] buffer, int offset, int value)
+        public void ReleaseFrame(int[] frame)
         {
-            buffer[offset] = (byte)(value & 0xff);
-            buffer[offset + 1] = (byte)((value >> 8) & 0xff);
-            buffer[offset + 2] = (byte)((value >> 16) & 0xff);
-            buffer[offset + 3] = (byte)((value >> 24) & 0xff);
-        }
+            lock (_lockObject)
+            {
+                if (ReferenceEquals(frame, _publishedFrame))
+                {
+                    _frameInUse = false;
+                }
 
-        private static void WriteInt16(byte[] buffer, int offset, int value)
-        {
-            buffer[offset] = (byte)(value & 0xff);
-            buffer[offset + 1] = (byte)((value >> 8) & 0xff);
+                Monitor.PulseAll(_lockObject);
+            }
         }
     }
 }

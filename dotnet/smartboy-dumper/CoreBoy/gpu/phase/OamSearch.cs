@@ -12,32 +12,23 @@ namespace CoreBoy.gpu.phase
 
         public sealed class SpritePosition
         {
+            public bool Consumed { get; set; }
 
-            private readonly int _x;
-            private readonly int _y;
-            private readonly int _address;
+            public int GetX() => _x;
+            public int GetY() => _y;
+            public int GetAddress() => _address;
 
-            public SpritePosition(int x, int y, int address)
+            public void Set(int x, int y, int address)
             {
-                this._x = x;
-                this._y = y;
-                this._address = address;
+                _x = x;
+                _y = y;
+                _address = address;
+                Consumed = false;
             }
 
-            public int GetX()
-            {
-                return _x;
-            }
-
-            public int GetY()
-            {
-                return _y;
-            }
-
-            public int GetAddress()
-            {
-                return _address;
-            }
+            private int _x;
+            private int _y;
+            private int _address;
         }
 
         private readonly IAddressSpace _oemRam;
@@ -52,10 +43,14 @@ namespace CoreBoy.gpu.phase
 
         public OamSearch(IAddressSpace oemRam, Lcdc lcdc, MemoryRegisters registers)
         {
-            this._oemRam = oemRam;
-            this._registers = registers;
-            this._lcdc = lcdc;
+            _oemRam = oemRam;
+            _lcdc = lcdc;
+            _registers = registers;
             _sprites = new SpritePosition[10];
+            for (var j = 0; j < _sprites.Length; j++)
+            {
+                _sprites[j] = new SpritePosition();
+            }
         }
 
         public OamSearch Start()
@@ -65,14 +60,8 @@ namespace CoreBoy.gpu.phase
             _spriteY = 0;
             _spriteX = 0;
             _i = 0;
-            for (var j = 0; j < _sprites.Length; j++)
-            {
-                _sprites[j] = null;
-            }
-
             return this;
         }
-
 
         public bool Tick()
         {
@@ -89,7 +78,7 @@ namespace CoreBoy.gpu.phase
                     if (_spritePosIndex < _sprites.Length && Between(_spriteY, _registers.Get(GpuRegister.Ly) + 16,
                             _spriteY + _lcdc.GetSpriteHeight()))
                     {
-                        _sprites[_spritePosIndex++] = new SpritePosition(_spriteX, _spriteY, spriteAddress);
+                        _sprites[_spritePosIndex++].Set(_spriteX, _spriteY, spriteAddress);
                     }
 
                     _i++;
@@ -103,6 +92,11 @@ namespace CoreBoy.gpu.phase
         public SpritePosition[] GetSprites()
         {
             return _sprites;
+        }
+
+        public int GetSpriteCount()
+        {
+            return _spritePosIndex;
         }
 
         private static bool Between(int from, int x, int to)
