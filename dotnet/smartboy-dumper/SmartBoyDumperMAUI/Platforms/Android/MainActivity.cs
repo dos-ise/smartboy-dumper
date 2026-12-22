@@ -4,6 +4,7 @@ using Android.Content.PM;
 using Android.Hardware.Usb;
 using Android.OS;
 using Android.Views;
+using AndroidX.Core.View;
 using SmartBoyDumperMAUI.Platforms.Android;
 using GbButton = CoreBoy.controller.Button;
 
@@ -25,6 +26,55 @@ public class MainActivity : MauiAppCompatActivity
         // schon vorfindet (MAUI erstellt die Page innerhalb von base.OnCreate).
         PendingRomPath = Intent?.GetStringExtra("rom_path");
         base.OnCreate(savedInstanceState);
+    }
+
+    private static bool _immersiveFullscreen;
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (!hasFocus || Window is null) return;
+
+        var controller = WindowCompat.GetInsetsController(Window, Window.DecorView);
+        controller.SystemBarsBehavior =
+            WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
+
+        if (_immersiveFullscreen)
+        {
+            WindowCompat.SetDecorFitsSystemWindows(Window, false);
+            controller.Hide(WindowInsetsCompat.Type.SystemBars());
+        }
+        else
+        {
+            controller.Hide(WindowInsetsCompat.Type.NavigationBars());
+        }
+    }
+
+    // Vollbild (edge-to-edge) für den Emulator: Status- und Navigationsleiste
+    // ausblenden und den Inhalt hinter die Systemleisten zeichnen lassen.
+    public static void SetImmersiveFullscreen(bool enabled)
+    {
+        _immersiveFullscreen = enabled;
+
+        var window = Platform.CurrentActivity?.Window;
+        if (window is null) return;
+
+        var controller = WindowCompat.GetInsetsController(window, window.DecorView);
+        if (controller is null) return;
+
+        if (enabled)
+        {
+            WindowCompat.SetDecorFitsSystemWindows(window, false);
+            controller.SystemBarsBehavior =
+                WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
+            controller.Hide(WindowInsetsCompat.Type.SystemBars());
+        }
+        else
+        {
+            WindowCompat.SetDecorFitsSystemWindows(window, true);
+            controller.Show(WindowInsetsCompat.Type.SystemBars());
+            controller.Hide(WindowInsetsCompat.Type.NavigationBars());
+        }
     }
 
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
@@ -79,8 +129,8 @@ public class MainActivity : MauiAppCompatActivity
             case Keycode.DpadLeft: return GbButton.Left;
             case Keycode.DpadRight: return GbButton.Right;
             case Keycode.Button1: return GbButton.A;
-            case Keycode.Button2: return GbButton.Select;
-            case Keycode.Button3: return GbButton.Start;
+            case Keycode.Button2: return GbButton.Start;
+            case Keycode.Button3: return GbButton.Select;
             case Keycode.Button4: return GbButton.B;
             default: return null;
         }

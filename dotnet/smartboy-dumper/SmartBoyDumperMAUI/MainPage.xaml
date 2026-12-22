@@ -48,85 +48,104 @@
     <!-- No ScrollView - everything must fit in the upper visible area
          without scrolling, since the adapter hangs below the device
          and physically covers the lower half of the screen. -->
-    <VerticalStackLayout Padding="20,16" Spacing="12" VerticalOptions="Start">
+    <Grid RowDefinitions="*,Auto">
 
-        <VerticalStackLayout Spacing="0">
-            <Label Text="Smartboy Companion"
-                   FontSize="20" FontAttributes="Bold"
-                   TextColor="{StaticResource TextPrimary}" />
-            <Label Text="Game Boy Cartridge Backup"
-                   FontSize="12"
-                   TextColor="{StaticResource TextSecondary}" />
+        <VerticalStackLayout Grid.Row="0" Padding="20,16" Spacing="12" VerticalOptions="Start">
+
+            <VerticalStackLayout Spacing="0">
+                <Label Text="Smartboy Companion"
+                       FontSize="20" FontAttributes="Bold"
+                       TextColor="{StaticResource TextPrimary}" />
+                <Label Text="Game Boy Cartridge Backup"
+                       FontSize="12"
+                       TextColor="{StaticResource TextSecondary}" />
+            </VerticalStackLayout>
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                <Label x:Name="OutputFolderLabel" Text="Saving to: Downloads"
+                       FontSize="12" TextColor="{StaticResource TextSecondary}"
+                       VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Change" FontSize="12"
+                        Padding="10,4" HeightRequest="30"
+                        BackgroundColor="Transparent" TextColor="{StaticResource PrimaryColor}"
+                        Clicked="ChangeFolderButton_Clicked" />
+            </Grid>
+
+            <!-- Status card: compact, everything important at a glance -->
+            <Border Style="{StaticResource CardStyle}">
+                <VerticalStackLayout Spacing="10">
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Grid.Column="0" WidthRequest="46" HeightRequest="46"
+                                StrokeShape="RoundRectangle 12" Stroke="Transparent"
+                                BackgroundColor="#EEF1F8">
+                            <Label x:Name="StatusIcon" Text="🎮" FontSize="22"
+                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                            <Label x:Name="StatusTitle" Text="Ready" FontSize="16"
+                                   FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                            <Label x:Name="StatusSubtitle" Text="Connect the adapter and start."
+                                   FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <VerticalStackLayout x:Name="ProgressSection" Spacing="4" IsVisible="False">
+                        <ProgressBar x:Name="DumpProgressBar" Progress="0"
+                                     ProgressColor="{StaticResource PrimaryColor}" HeightRequest="7" />
+                        <Label x:Name="ProgressLabel" Text="0%" FontSize="11"
+                               TextColor="{StaticResource TextSecondary}" HorizontalOptions="End" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="ResultSection" Spacing="8" IsVisible="False">
+                        <BoxView HeightRequest="1" BackgroundColor="#EEF0F5" />
+                        <Label x:Name="ResultPathLabel" FontSize="11"
+                               TextColor="{StaticResource TextSecondary}"
+                               LineBreakMode="MiddleTruncation" />
+                        <Button x:Name="SaveAsButton" Text="Save to Downloads"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Clicked="SaveAsButton_Clicked" />
+                        <Button x:Name="PlayButton" Text="▶ Play Now"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                IsVisible="False"
+                                Clicked="PlayButton_Clicked" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Button x:Name="ActionButton" Text="Start Dump"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Clicked="ActionButton_Clicked" />
+
+            <Border x:Name="ErrorCard" Style="{StaticResource CardStyle}"
+                    IsVisible="False" BackgroundColor="#FDEEEE" Padding="12">
+                <Label x:Name="ErrorLabel" TextColor="#E5484D" FontSize="13"
+                       LineBreakMode="WordWrap" />
+            </Border>
+
+            <!-- Temporary for diagnostics without a cable - remove later -->
+            <Button Text="Show Last Crash" FontSize="12" HeightRequest="36"
+                    BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
+                    Clicked="ShowLastCrash_Clicked" />
+
         </VerticalStackLayout>
 
-        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
-            <Label x:Name="OutputFolderLabel" Text="Saving to: Downloads"
-                   FontSize="12" TextColor="{StaticResource TextSecondary}"
-                   VerticalOptions="Center" />
-            <Button Grid.Column="1" Text="Change" FontSize="12"
-                    Padding="10,4" HeightRequest="30"
-                    BackgroundColor="Transparent" TextColor="{StaticResource PrimaryColor}"
-                    Clicked="ChangeFolderButton_Clicked" />
-        </Grid>
+        <!-- Platzhalter-Button unten mittig (später durch eigenes Icon ersetzen) -->
+        <Button Grid.Row="1"
+                Text="●"
+                FontSize="22"
+                BackgroundColor="{StaticResource PrimaryColor}"
+                TextColor="White"
+                HorizontalOptions="Center"
+                VerticalOptions="Center"
+                WidthRequest="56"
+                HeightRequest="56"
+                CornerRadius="28"
+                Padding="0"
+                Margin="0,4,0,12"
+                Clicked="OnCenterClicked" />
 
-        <!-- Status card: compact, everything important at a glance -->
-        <Border Style="{StaticResource CardStyle}">
-            <VerticalStackLayout Spacing="10">
-
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                    <Border Grid.Column="0" WidthRequest="46" HeightRequest="46"
-                            StrokeShape="RoundRectangle 12" Stroke="Transparent"
-                            BackgroundColor="#EEF1F8">
-                        <Label x:Name="StatusIcon" Text="🎮" FontSize="22"
-                               HorizontalOptions="Center" VerticalOptions="Center" />
-                    </Border>
-
-                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
-                        <Label x:Name="StatusTitle" Text="Ready" FontSize="16"
-                               FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
-                        <Label x:Name="StatusSubtitle" Text="Connect the adapter and start."
-                               FontSize="12" TextColor="{StaticResource TextSecondary}" />
-                    </VerticalStackLayout>
-                </Grid>
-
-                <VerticalStackLayout x:Name="ProgressSection" Spacing="4" IsVisible="False">
-                    <ProgressBar x:Name="DumpProgressBar" Progress="0"
-                                 ProgressColor="{StaticResource PrimaryColor}" HeightRequest="7" />
-                    <Label x:Name="ProgressLabel" Text="0%" FontSize="11"
-                           TextColor="{StaticResource TextSecondary}" HorizontalOptions="End" />
-                </VerticalStackLayout>
-
-                <VerticalStackLayout x:Name="ResultSection" Spacing="8" IsVisible="False">
-                    <BoxView HeightRequest="1" BackgroundColor="#EEF0F5" />
-                    <Label x:Name="ResultPathLabel" FontSize="11"
-                           TextColor="{StaticResource TextSecondary}"
-                           LineBreakMode="MiddleTruncation" />
-                    <Button x:Name="SaveAsButton" Text="Save to Downloads"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Clicked="SaveAsButton_Clicked" />
-                    <Button x:Name="PlayButton" Text="▶ Play Now"
-                            Style="{StaticResource PrimaryButtonStyle}"
-                            IsVisible="False"
-                            Clicked="PlayButton_Clicked" />
-                </VerticalStackLayout>
-            </VerticalStackLayout>
-        </Border>
-
-        <Button x:Name="ActionButton" Text="Start Dump"
-                Style="{StaticResource PrimaryButtonStyle}"
-                Clicked="ActionButton_Clicked" />
-
-        <Border x:Name="ErrorCard" Style="{StaticResource CardStyle}"
-                IsVisible="False" BackgroundColor="#FDEEEE" Padding="12">
-            <Label x:Name="ErrorLabel" TextColor="#E5484D" FontSize="13"
-                   LineBreakMode="WordWrap" />
-        </Border>
-
-        <!-- Temporary for diagnostics without a cable - remove later -->
-        <Button Text="Show Last Crash" FontSize="12" HeightRequest="36"
-                BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                Clicked="ShowLastCrash_Clicked" />
-
-    </VerticalStackLayout>
+    </Grid>
 
 </ContentPage>

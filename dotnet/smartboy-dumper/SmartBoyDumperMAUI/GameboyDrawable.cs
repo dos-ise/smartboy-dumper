@@ -30,13 +30,14 @@ namespace SmartBoyDumperMAUI
                 return;
             }
 
-            // AspectFit: das Bild füllt den verfügbaren Bereich so groß wie
-            // möglich, ohne das Seitenverhältnis zu verzerren (mittig).
+            // AspectFit: das Bild füllt die verfügbare Breite so groß wie
+            // möglich, ohne das Seitenverhältnis zu verzerren. Obenbündig,
+            // damit oben kein Platz verschwendet wird.
             var scale = Math.Min(dirtyRect.Width / imgWidth, dirtyRect.Height / imgHeight);
             var drawWidth = imgWidth * scale;
             var drawHeight = imgHeight * scale;
             var x = dirtyRect.Left + (dirtyRect.Width - drawWidth) / 2;
-            var y = dirtyRect.Top + (dirtyRect.Height - drawHeight) / 2;
+            var y = dirtyRect.Top;
 
             canvas.DrawImage(_image, x, y, drawWidth, drawHeight);
         }

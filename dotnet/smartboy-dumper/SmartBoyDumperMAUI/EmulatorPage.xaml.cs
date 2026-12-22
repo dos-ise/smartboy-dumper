@@ -23,6 +23,7 @@ namespace SmartBoyDumperMAUI
         public EmulatorPage(string romPath)
         {
             InitializeComponent();
+            NavigationPage.SetHasNavigationBar(this, false);
             _romPath = romPath;
             _drawable = new GameboyDrawable();
             Screen.Drawable = _drawable;
@@ -33,12 +34,14 @@ namespace SmartBoyDumperMAUI
         protected override void OnAppearing()
         {
             base.OnAppearing();
+            MainActivity.SetImmersiveFullscreen(true);
             StartEmulator();
         }
 
         protected override void OnDisappearing()
         {
             StopEmulator();
+            MainActivity.SetImmersiveFullscreen(false);
             base.OnDisappearing();
         }
 
@@ -112,6 +115,11 @@ namespace SmartBoyDumperMAUI
                     // Ein fehlerhafter Frame darf den Emulator nicht stoppen.
                 }
             });
+        }
+
+        private async void OnCenterClicked(object? sender, EventArgs e)
+        {
+            await DisplayAlertAsync("Button", "Mitte gedrückt", "OK");
         }
 
         private void PauseButton_Clicked(object? sender, EventArgs e)
