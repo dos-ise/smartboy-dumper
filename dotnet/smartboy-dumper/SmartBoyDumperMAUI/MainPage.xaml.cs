@@ -23,7 +23,13 @@ namespace SmartBoyDumperMAUI
         public MainPage()
         {
             InitializeComponent();
+            NavigationPage.SetHasNavigationBar(this, false);
             LoadOutputFolderPreference();
+        }
+
+        private async void OnCenterClicked(object? sender, EventArgs e)
+        {
+            await DisplayAlertAsync("Button", "Mitte gedrückt", "OK");
         }
 
         protected override async void OnAppearing()
