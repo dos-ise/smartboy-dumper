@@ -1,6 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:SmartBoyDumperMAUI"
              x:Class="SmartBoyDumperMAUI.MainPage"
              BackgroundColor="#F4F5F8">
 
@@ -43,13 +44,6 @@
                 <Setter Property="HeightRequest" Value="44" />
             </Style>
 
-            <Style x:Key="MenuOptionCardStyle" TargetType="Border">
-                <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}" />
-                <Setter Property="Stroke" Value="#EEF0F5" />
-                <Setter Property="StrokeThickness" Value="1.5" />
-                <Setter Property="StrokeShape" Value="RoundRectangle 14" />
-                <Setter Property="Padding" Value="12" />
-            </Style>
         </ResourceDictionary>
     </ContentPage.Resources>
 
@@ -169,102 +163,9 @@
 
         <!-- ROM menu: top sheet stays in the upper visible area because the
              SmartBoy adapter physically covers the lower half of the screen. -->
-        <Grid x:Name="RomMenuOverlay"
-              Grid.Row="0" Grid.RowSpan="2"
-              IsVisible="False"
-              ZIndex="20"
-              BackgroundColor="#73000000">
-            <Grid.GestureRecognizers>
-                <TapGestureRecognizer Tapped="OnOverlayTapped" />
-            </Grid.GestureRecognizers>
-
-            <Border x:Name="RomMenuSheet"
-                    VerticalOptions="Start"
-                    BackgroundColor="{StaticResource CardBackground}"
-                    Stroke="Transparent"
-                    StrokeShape="RoundRectangle 0,0,24,24"
-                    Padding="16,10,16,14">
-                <Border.Shadow>
-                    <Shadow Brush="Black" Opacity="0.22" Radius="24" Offset="0,8" />
-                </Border.Shadow>
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer />
-                </Border.GestureRecognizers>
-
-                <VerticalStackLayout Spacing="9">
-                    <BoxView WidthRequest="38" HeightRequest="4" CornerRadius="2"
-                             Color="#D8DCE6" HorizontalOptions="Center" Margin="0,0,0,2" />
-
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <VerticalStackLayout Spacing="1">
-                            <Label Text="Start ROM" FontSize="17" FontAttributes="Bold"
-                                   TextColor="{StaticResource TextPrimary}" />
-                            <Label Text="What would you like to do?" FontSize="11"
-                                   TextColor="{StaticResource TextSecondary}" />
-                        </VerticalStackLayout>
-                        <Button Grid.Column="1" Text="✕" FontSize="13"
-                                WidthRequest="28" HeightRequest="28" CornerRadius="14"
-                                Padding="0" BackgroundColor="#EEF1F8" TextColor="#555555"
-                                VerticalOptions="Start"
-                                SemanticProperties.Description="Close ROM menu"
-                                Clicked="OnCloseMenuClicked" />
-                    </Grid>
-
-                    <Border x:Name="RomMenuErrorCard" IsVisible="False"
-                            BackgroundColor="#FDEEEE" Stroke="Transparent"
-                            StrokeShape="RoundRectangle 10" Padding="8,7">
-                        <Label x:Name="RomMenuErrorLabel" TextColor="#E5484D"
-                               FontSize="11" LineBreakMode="WordWrap" />
-                    </Border>
-
-                    <Border Style="{StaticResource MenuOptionCardStyle}">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnPickRomMenuTapped" />
-                        </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 11"
-                                    Stroke="Transparent" BackgroundColor="#EEF1F8">
-                                <Label Text="📂" FontSize="19" HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
-                                <Label Text="Choose ROM" FontSize="13.5" FontAttributes="Bold"
-                                       TextColor="{StaticResource TextPrimary}" />
-                                <Label Text="Load your own .gb or .gbc file from this device"
-                                       FontSize="10.5" TextColor="{StaticResource TextSecondary}" />
-                            </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="16" TextColor="#B6BCCB"
-                                   VerticalOptions="Center" />
-                        </Grid>
-                    </Border>
-
-                    <Border Style="{StaticResource MenuOptionCardStyle}">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnTestRomMenuTapped" />
-                        </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 11"
-                                    Stroke="Transparent" BackgroundColor="#EEF1F8">
-                                <Label Text="🎮" FontSize="19" HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
-                                <Label Text="Start Test ROM" FontSize="13.5" FontAttributes="Bold"
-                                       TextColor="{StaticResource TextPrimary}" />
-                                <Label Text="Open better-button-test.gb in the emulator"
-                                       FontSize="10.5" TextColor="{StaticResource TextSecondary}" />
-                            </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="16" TextColor="#B6BCCB"
-                                   VerticalOptions="Center" />
-                        </Grid>
-                    </Border>
-
-                    <Button x:Name="RomMenuCancelButton" Text="Cancel"
-                            FontSize="12" FontAttributes="Bold"
-                            BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                            HeightRequest="30" Padding="0"
-                            Clicked="OnCloseMenuClicked" />
-                </VerticalStackLayout>
-            </Border>
-        </Grid>
+        <local:RomMenuView x:Name="RomMenu"
+                     Grid.Row="0" Grid.RowSpan="2"
+                     ZIndex="20" />
 
     </Grid>
 

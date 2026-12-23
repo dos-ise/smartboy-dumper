@@ -27,6 +27,8 @@ namespace SmartBoyDumperMAUI
             _drawable = new GameboyDrawable();
             Screen.Drawable = _drawable;
             WireControls();
+            RomMenu.ToggleButton = CenterButton;
+            RomMenu.RomChosen += OnRomChosen;
         }
 
         protected override void OnAppearing()
@@ -152,18 +154,25 @@ namespace SmartBoyDumperMAUI
 
         private async void OnCenterClicked(object? sender, EventArgs e)
         {
-            try
+            await RomMenu.ToggleAsync();
+        }
+
+        private void OnRomChosen(object? sender, string path)
+        {
+            StopEmulator(releaseDrawable: false);
+            _romPath = path;
+            StartEmulator();
+        }
+
+        protected override bool OnBackButtonPressed()
+        {
+            if (RomMenu.IsOpen)
             {
-                var testRomPath = await BundledRom.PrepareTestRomAsync();
-                StopEmulator(releaseDrawable: false);
-                _romPath = testRomPath;
-                StartEmulator();
+                MainThread.BeginInvokeOnMainThread(async () => await RomMenu.CloseAsync());
+                return true;
             }
-            catch (Exception ex)
-            {
-                Android.Util.Log.Error("SmartBoy", $"Could not load test ROM: {ex}");
-                await DisplayAlertAsync("ROM error", ex.Message, "OK");
-            }
+
+            return base.OnBackButtonPressed();
         }
 
         private void WireControls()

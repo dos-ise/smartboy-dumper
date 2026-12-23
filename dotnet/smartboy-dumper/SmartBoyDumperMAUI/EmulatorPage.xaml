@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:SmartBoyDumperMAUI"
              x:Class="SmartBoyDumperMAUI.EmulatorPage"
              BackgroundColor="#C0C0C0"
              NavigationPage.HasNavigationBar="False"
@@ -53,8 +54,9 @@
         </VerticalStackLayout>
 
         <!-- Button unten mittig; Farbe an den Game-Boy-Rahmen angepasst.
-             Beim Drücken wird die Test-ROM geladen. -->
+             Opens/closes the ROM menu at the top of the screen. -->
         <Button Grid.Row="0" Grid.RowSpan="2"
+                x:Name="CenterButton"
                 Text="●"
                 FontSize="22"
                 BackgroundColor="#555561"
@@ -68,8 +70,13 @@
                 CornerRadius="28"
                 Padding="0"
                 Margin="0,0,0,16"
-                ZIndex="10"
+                ZIndex="30"
+                SemanticProperties.Description="Open ROM menu"
                 Clicked="OnCenterClicked" />
+
+        <local:RomMenuView x:Name="RomMenu"
+                     Grid.Row="0" Grid.RowSpan="2"
+                     ZIndex="20" />
 
         <!-- On-Screen-Steuerung als Fallback, falls die physischen
              SmartBoy-Tasten nicht funktionieren. -->
