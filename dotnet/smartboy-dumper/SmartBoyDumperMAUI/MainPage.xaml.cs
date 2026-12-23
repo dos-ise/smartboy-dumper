@@ -194,6 +194,7 @@ namespace SmartBoyDumperMAUI
             ErrorCard.IsVisible = false;
             ResultSection.IsVisible = false;
             ProgressSection.IsVisible = false;
+            ResetShareState();
 
             var context = global::Android.App.Application.Context;
             var device = await UsbPermissionHelper.FindAndRequestDeviceAsync(context);
@@ -277,6 +278,7 @@ namespace SmartBoyDumperMAUI
                     ActionButton.BackgroundColor = (Color)Resources["PrimaryColor"];
                     ProgressSection.IsVisible = false;
                     ResultSection.IsVisible = false;
+                    ResetShareState();
                     break;
 
                 case UiState.Running:
@@ -323,6 +325,8 @@ namespace SmartBoyDumperMAUI
                     ResultPathLabel.Text = filePath;
                     ActionButton.Text = "New Dump";
                     ActionButton.BackgroundColor = (Color)Resources["PrimaryColor"];
+                    ShareButton.IsVisible = !string.IsNullOrEmpty(filePath);
+                    ShareButton.IsEnabled = !string.IsNullOrEmpty(filePath);
                     _dumper?.Dispose();
                     _dumper = null;
                     _transport = null;
@@ -331,6 +335,7 @@ namespace SmartBoyDumperMAUI
                 case UiState.Error:
                     ActionButton.Text = "Try Again";
                     ActionButton.BackgroundColor = (Color)Resources["PrimaryColor"];
+                    ResetShareState();
                     _dumper?.Dispose();
                     _dumper = null;
                     _transport = null;
@@ -357,6 +362,17 @@ namespace SmartBoyDumperMAUI
         }
 
         private global::Android.Net.Uri? _lastResultUri;
+
+        private void ResetShareState()
+        {
+            _lastResultUri = null;
+            ShareButton.IsVisible = false;
+            ShareButton.IsEnabled = false;
+            ShareButton.Text = "Share";
+            SaveAsButton.IsEnabled = true;
+            SaveAsButton.Text = "Save to Downloads";
+            PlayButton.IsVisible = false;
+        }
 
         // In SaveToDownloadsAsync ergänzen:
         private async Task SaveOutputAsync(string? sourcePath)
@@ -388,12 +404,47 @@ namespace SmartBoyDumperMAUI
                 _lastResultUri = uri;
                 ResultPathLabel.Text = $"Saved to {displayPath}";
                 SaveAsButton.Text = "Saved ✓";
+                ShareButton.IsVisible = true;
+                ShareButton.IsEnabled = true;
                 PlayButton.IsVisible = true;
             }
             catch (Exception ex)
             {
                 ShowError($"Save failed: {ex.Message}");
                 SaveAsButton.IsEnabled = true;
+            }
+        }
+
+        private async void ShareButton_Clicked(object sender, EventArgs e)
+        {
+            if (string.IsNullOrEmpty(_lastResultPath) || !File.Exists(_lastResultPath))
+            {
+                await DisplayAlert("Share", "No ROM available to share.", "OK");
+                return;
+            }
+
+            ShareButton.IsEnabled = false;
+            try
+            {
+                var activity = Platform.CurrentActivity;
+                if (activity == null)
+                {
+                    throw new InvalidOperationException("No active Android activity available.");
+                }
+
+                RomShareHelper.ShareRom(activity, _lastResultPath, _lastResultUri);
+            }
+            catch (Exception ex)
+            {
+                Android.Util.Log.Error("SmartBoy", $"Share failed: {ex}");
+                await DisplayAlert("Share failed", ex.Message, "OK");
+            }
+            finally
+            {
+                if (_state == UiState.Success)
+                {
+                    ShareButton.IsEnabled = true;
+                }
             }
         }
 

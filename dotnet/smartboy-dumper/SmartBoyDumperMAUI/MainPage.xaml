@@ -103,9 +103,16 @@
                         <Label x:Name="ResultPathLabel" FontSize="11"
                                TextColor="{StaticResource TextSecondary}"
                                LineBreakMode="MiddleTruncation" />
-                        <Button x:Name="SaveAsButton" Text="Save to Downloads"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                Clicked="SaveAsButton_Clicked" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button x:Name="SaveAsButton" Text="Save to Downloads"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Clicked="SaveAsButton_Clicked" />
+                            <Button x:Name="ShareButton" Grid.Column="1" Text="Share"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    AutomationId="ShareButton"
+                                    IsVisible="False" IsEnabled="False"
+                                    Clicked="ShareButton_Clicked" />
+                        </Grid>
                         <Button x:Name="PlayButton" Text="▶ Play Now"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 IsVisible="False"
