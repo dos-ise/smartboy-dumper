@@ -27,17 +27,145 @@ namespace SmartBoyDumperMAUI
             LoadOutputFolderPreference();
         }
 
+        private bool _isRomMenuOpen;
+        private bool _isRomMenuBusy;
+
         private async void OnCenterClicked(object? sender, EventArgs e)
         {
+            if (_isRomMenuBusy)
+            {
+                return;
+            }
+
+            if (_isRomMenuOpen)
+            {
+                await CloseRomMenuAsync();
+            }
+            else
+            {
+                await OpenRomMenuAsync();
+            }
+        }
+
+        private async Task OpenRomMenuAsync()
+        {
+            _isRomMenuOpen = true;
+            RomMenuErrorCard.IsVisible = false;
+            CenterButton.BorderColor = (Color)Resources["PrimaryColor"];
+            CenterButton.BorderWidth = 3;
+
+            RomMenuOverlay.IsVisible = true;
+            RomMenuOverlay.Opacity = 0;
+            RomMenuSheet.TranslationY = -24;
+            await Task.WhenAll(
+                RomMenuOverlay.FadeTo(1, 180, Easing.CubicOut),
+                RomMenuSheet.TranslateTo(0, 0, 180, Easing.CubicOut));
+        }
+
+        private async Task CloseRomMenuAsync()
+        {
+            if (!_isRomMenuOpen)
+            {
+                return;
+            }
+
+            _isRomMenuOpen = false;
+            CenterButton.BorderColor = Color.FromArgb("#BDBAB5");
+            CenterButton.BorderWidth = 2;
+            RomMenuErrorCard.IsVisible = false;
+
+            await Task.WhenAll(
+                RomMenuOverlay.FadeTo(0, 150, Easing.CubicIn),
+                RomMenuSheet.TranslateTo(0, -24, 150, Easing.CubicIn));
+            RomMenuOverlay.IsVisible = false;
+        }
+
+        private async void OnOverlayTapped(object? sender, TappedEventArgs e)
+        {
+            await CloseRomMenuAsync();
+        }
+
+        private async void OnCloseMenuClicked(object? sender, EventArgs e)
+        {
+            await CloseRomMenuAsync();
+        }
+
+        protected override bool OnBackButtonPressed()
+        {
+            if (_isRomMenuOpen)
+            {
+                MainThread.BeginInvokeOnMainThread(async () => await CloseRomMenuAsync());
+                return true;
+            }
+
+            return base.OnBackButtonPressed();
+        }
+
+        private async void OnTestRomMenuTapped(object? sender, TappedEventArgs e)
+        {
+            await OpenRomAsync(() => BundledRom.PrepareTestRomAsync());
+        }
+
+        private async void OnPickRomMenuTapped(object? sender, TappedEventArgs e)
+        {
+            await OpenRomAsync(PickRomAsync);
+        }
+
+        private static async Task<string> PickRomAsync()
+        {
+            var result = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Select a Game Boy ROM (.gb or .gbc)",
+                FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+                {
+                    { DevicePlatform.Android, new[] { "application/octet-stream", "application/x-gameboy-rom", "*/*" } }
+                })
+            });
+
+            if (result == null)
+            {
+                throw new OperationCanceledException();
+            }
+
+            using var stream = await result.OpenReadAsync();
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            var bytes = memory.ToArray();
+            ValidateRom(bytes);
+            return WriteRom(bytes);
+        }
+
+        private async Task OpenRomAsync(Func<Task<string>> loadRom)
+        {
+            if (_isRomMenuBusy)
+            {
+                return;
+            }
+
+            _isRomMenuBusy = true;
+            RomMenuErrorCard.IsVisible = false;
+            RomMenuCancelButton.IsEnabled = false;
+
             try
             {
-                var path = await BundledRom.PrepareTestRomAsync();
+                var path = await loadRom();
+                await CloseRomMenuAsync();
                 await Navigation.PushAsync(new EmulatorPage(path));
+            }
+            catch (OperationCanceledException)
+            {
+                // User dismissed the file picker - keep the menu open.
             }
             catch (Exception ex)
             {
-                Android.Util.Log.Error("SmartBoy", $"Could not load test ROM: {ex}");
-                await DisplayAlertAsync("ROM error", ex.Message, "OK");
+                Android.Util.Log.Error("SmartBoy", $"Could not load ROM: {ex}");
+                RomMenuErrorLabel.Text = ex.Message;
+                RomMenuErrorCard.IsVisible = true;
+            }
+            finally
+            {
+                _isRomMenuBusy = false;
+                RomMenuCancelButton.IsEnabled = true;
             }
         }
 
