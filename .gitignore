@@ -19,6 +19,8 @@ obj/
 *.aab
 *.keystore
 *.jks
+scripts/play-service-account.json
+play-service-account*.json
 *.dex
 *.class
 *.apk.idsig
