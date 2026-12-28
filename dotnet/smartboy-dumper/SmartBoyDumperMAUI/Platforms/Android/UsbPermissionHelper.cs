@@ -11,19 +11,24 @@ namespace SmartBoyDumperMAUI.Platforms.Android
     public static class UsbPermissionHelper
     {
         private const string ActionUsbPermission = "com.dossoft.smartboydumpermaui.USB_PERMISSION";
-        private const int VendorId = 0x16D0;
-        private const int ProductId = 0x0557;
+        private const int SmartBoyVendorId = 0x16D0;
+        private const int SmartBoyProductId = 0x0557;
+        private const int GbxCartVendorId = 0x1A86;
+        private const int GbxCartProductId = 0x7523;
 
         private static ProbeTable BuildProbeTable()
         {
             var table = new ProbeTable();
-            table.AddProduct(VendorId, ProductId, typeof(CdcAcmSerialDriver));
+            table.AddProduct(SmartBoyVendorId, SmartBoyProductId, typeof(CdcAcmSerialDriver));
+            table.AddProduct(GbxCartVendorId, GbxCartProductId, typeof(Ch34xSerialDriver));
             return table;
         }
 
+        public static bool IsGbxCart(UsbDevice device) =>
+            device.VendorId == GbxCartVendorId && device.ProductId == GbxCartProductId;
+
         /// <summary>
-        /// Sucht unter allen aktuell angeschlossenen USB-Geräten genau das,
-        /// das vom CdcAcmSerialDriver bedient werden kann (VID/PID-Match).
+        /// Findet ein unterstütztes SmartBoy- oder GBxCart-USB-Seriellgerät.
         /// </summary>
         public static UsbDevice? FindMatchingDevice(UsbManager manager)
         {

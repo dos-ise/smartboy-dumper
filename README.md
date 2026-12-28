@@ -27,6 +27,14 @@ application to temporarily dump the contents of the Game Boy (Color) cartridge
 that's plugged into it. The builtin software will also remove the dumped ROM from
 the phone as soon as the cartridge doesn't make a good connection.
 
+## Additional hardware support
+
+The Android app also supports GBxCart RW adapters using a CH340 USB-serial bridge
+(VID `1A86`, PID `7523`) with FlashGBX firmware `L12` or newer. It reads Game Boy
+and Game Boy Color ROMs and battery-backed save RAM for ROM-only, MBC1, MBC2,
+MBC3, and MBC5 cartridges. GBA cartridges, save writes, Joey Jr, and GB Operator
+are not supported.
+
 ## Software
 
 Using Android X86 in a virtual machine, and a copy of the official application,

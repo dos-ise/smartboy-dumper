@@ -11,12 +11,9 @@ namespace SmartBoyDumperMAUI
     {
         private enum UiState { Idle, Running, WaitingForCartridge, CartridgeDetected, Dumping, Success, Error }
         private global::Android.Net.Uri? _outputFolderUri;
-        private SmartboyDumper? _dumper;
-        // Separates Feld für den Transport (nicht nur lokal in
-        // ActionButton_Clicked), damit der Cancel-Button ihn erreichen
-        // und den laufenden Lese-Loop kooperativ abbrechen kann, statt
-        // direkt Dispose() auf dem UI-Thread aufzurufen.
-        private AndroidUsbSerialTransport? _transport;
+        private ICartridgeDumper? _dumper;
+        // Der Cancel-Button bricht den USB-Lese-Loop kooperativ ab.
+        private ICancellableByteTransport? _transport;
         private string? _lastResultPath;
         private UiState _state = UiState.Idle;
 
@@ -148,16 +145,26 @@ namespace SmartBoyDumperMAUI
 
             if (device == null)
             {
-                ShowError("No Smartboy adapter found, or access was denied.");
+                ShowError("No SmartBoy or GBxCart RW adapter found, or USB access was denied.");
                 return;
             }
 
             var manager = (UsbManager)context.GetSystemService(Context.UsbService)!;
-
-            AndroidUsbSerialTransport transport;
+            ICancellableByteTransport transport;
+            ICartridgeDumper dumper;
             try
             {
-                transport = new AndroidUsbSerialTransport(manager, device);
+                if (UsbPermissionHelper.IsGbxCart(device))
+                {
+                    transport = new AndroidGbxCartTransport(manager, device);
+                    dumper = new GbxCartDumper(transport, Path.Combine(FileSystem.Current.AppDataDirectory, "Dumps"));
+                }
+                else
+                {
+                    var smartboyTransport = new AndroidUsbSerialTransport(manager, device);
+                    transport = smartboyTransport;
+                    dumper = new SmartboyDumper(smartboyTransport, Path.Combine(FileSystem.Current.AppDataDirectory, "Dumps"));
+                }
             }
             catch (SmartboyException ex)
             {
@@ -166,9 +173,7 @@ namespace SmartBoyDumperMAUI
             }
 
             _transport = transport;
-
-            var outputDir = Path.Combine(FileSystem.Current.AppDataDirectory, "Dumps");
-            _dumper = new SmartboyDumper(transport, outputDir);
+            _dumper = dumper;
 
             _dumper.LogMessage += (_, msg) => global::Android.Util.Log.Info("SmartboyDumper", msg);
 
@@ -194,7 +199,7 @@ namespace SmartBoyDumperMAUI
 
             try
             {
-                await Task.Run(() => _dumper!.Run());
+                await Task.Run(dumper.Run);
             }
             catch (OperationCanceledException)
             {

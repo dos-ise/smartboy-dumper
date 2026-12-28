@@ -3,7 +3,7 @@ using Android.Hardware.Usb;
 using Anotherlab.UsbSerialForAndroid.Driver;
 using smartboy_dumper;
 
-public class AndroidUsbSerialTransport : IByteTransport
+public class AndroidUsbSerialTransport : ICancellableByteTransport
 {
     private readonly UsbDeviceConnection _connection;
     private readonly UsbSerialPort _port;
@@ -25,7 +25,6 @@ public class AndroidUsbSerialTransport : IByteTransport
     private int _consecutiveTimeouts;
     private const int MaxConsecutiveTimeouts = 5; // 5 x 1000ms ≈ 5s ohne Antwort
 
-    private const int PostResetSettleMs = 2000;
 
     public AndroidUsbSerialTransport(UsbManager manager, UsbDevice device)
     {
