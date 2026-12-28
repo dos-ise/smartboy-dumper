@@ -28,6 +28,24 @@ namespace CoreBoy.sound
             _i = 1;
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_i);
+            writer.WriteInt32(_shiftedDivisor);
+        }
+
+        internal void LoadState(state.StateReader reader) => LoadState(reader, true);
+
+        internal void LoadState(state.StateReader reader, bool ensureEnd)
+        {
+            _i = reader.ReadInt32();
+            _shiftedDivisor = reader.ReadInt32();
+            if (ensureEnd)
+            {
+                reader.EnsureEnd();
+            }
+        }
+
         public bool Tick()
         {
             if (--_i == 0)

@@ -12,6 +12,14 @@ namespace SmartBoyDumperMAUI
 
         public bool IsOpen => _isOpen;
 
+        public bool EmulatorContext
+        {
+            get => SaveStatesMenuCard.IsVisible;
+            set => SaveStatesMenuCard.IsVisible = value;
+        }
+
+        public event EventHandler? SaveStatesRequested;
+
         public event EventHandler<string>? RomChosen;
 
         public async Task ToggleAsync()
@@ -88,6 +96,12 @@ namespace SmartBoyDumperMAUI
         private async void OnPickRomMenuTapped(object? sender, TappedEventArgs e)
         {
             await LoadRomAsync(RomStorage.PickAsync);
+        }
+
+        private async void OnSaveStatesMenuTapped(object? sender, TappedEventArgs e)
+        {
+            await CloseAsync();
+            SaveStatesRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private async Task LoadRomAsync(Func<Task<string>> loadRom)

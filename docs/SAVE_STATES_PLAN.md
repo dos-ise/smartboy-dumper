@@ -1,6 +1,6 @@
 # Save States – Implementierungsplan
 
-Status: Entwurf (noch keine Umsetzung)
+Status: Kern und MAUI-Umsetzung abgeschlossen; Tests und Android-Build erfolgreich. Der abschließende Geräte- und UI-Test steht noch aus.
 
 ## 1. Ziel
 
@@ -209,12 +209,12 @@ AppDataDirectory/
 
 ### MAUI
 
-- Neu: `SaveStateStore.cs` (Pfade, Hash, Lesen/Schreiben, Validierung, Thumbnails), `SaveStateView.xaml/.cs` (Top-Sheet), `SaveStateModels.cs` (Slot-Info, Ergebnis-Typen).
+- Neu: `SaveStateStore.cs` (Pfade, Hash, Lesen/Schreiben, Validierung, Thumbnails), `SaveStateView.xaml/.cs` (Top-Sheet), `SaveStateInfo` in `SaveStateStore.cs`.
 - `EmulatorPage.xaml/.cs`: ROM-Hash, Pause/Resume, Snapshot-/Restore-Aufrufe, StatusLabel (`Running`/`Paused`), Sheet-Integration.
 - `RomMenuView.xaml/.cs`: optionaler dritter Eintrag „Save States“ (nur im Emulator-Kontext).
 - `MauiDisplay.cs`: Methode für einen sicheren Frame-Snapshot (nur bei Pause).
 - `MauiSoundOutput.cs`: `Reset()` zum Leeren des Ringpuffers und Zurücksetzen des DC-Blockers.
-- `GameboyDrawable.cs`: ggf. `Clear()`/Refresh nach Restore.
+- Nach Restore wird ein Display-Refresh angefordert; `GameboyDrawable` bleibt unverändert.
 - Keine neuen NuGet-Pakete: SHA-256 über `System.Security.Cryptography`, PNG über die vorhandene MAUI-Graphics-/Android-Bitmap-API.
 
 ## 8. Umsetzungsphasen
@@ -224,12 +224,12 @@ AppDataDirectory/
 | 0 | CoreBoy-Serialisierung + In-Memory-Roundtrip | Zustand lässt sich ohne UI speichern/laden; Determinismus-Tests |
 | 1 | Dateiformat, `SaveStateStore`, ROM-Hash, atomare Writes, Validierung | Slots liegen korrekt auf Disk; korrupte/fremde Dateien werden abgelehnt |
 | 2 | Command-Queue, Pause/Snapshot/Restore, Display-/Audio-Reset, `.sav`-Sync | Save/Load funktioniert aus Code/Test heraus |
-| 3 | Top-Sheet-UI, Einstieg im RomMenu, Thumbnails, Bestätigungen | Bedienbarer Ablauf auf dem Gerät |
+| 3 | Top-Sheet-UI, Einstieg im RomMenu, Thumbnails, Bestätigungen | Umgesetzt; Geräte-bedi enung noch zu prüfen |
 | 4 | Feinschliff, Performance, SmartBoy-Gerätetest, optionale Extras | Stabiler Release |
 
 ## 9. Testplan
 
-Da es aktuell kein Testprojekt gibt, wird ein `CoreBoy.Tests`-Projekt (xUnit, `net11.0`, ohne Android-Abhängigkeit) angelegt.
+Das `CoreBoy.Tests`-Projekt (xUnit, `net11.0`, ohne Android-Abhängigkeit) ist angelegt; aktuell bestehen 53 Tests.
 
 - **Roundtrip pro Komponente:** Serialisieren → Deserialisieren → Felder vergleichen.
 - **Determinismus (Kernakzeptanz):** Headless-Emulator mit Fake-Display/Sound/Controller/Serial. N Frames laufen lassen, Snapshot erstellen, M Frames laufen lassen und Framebuffer-Hash merken; Snapshot laden, M Frames laufen lassen, Framebuffer-Hash vergleichen. Für DMG und GBC sowie MBC1/MBC2/MBC3/MBC5.

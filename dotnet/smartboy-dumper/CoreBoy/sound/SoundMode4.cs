@@ -13,6 +13,30 @@ namespace CoreBoy.sound
             _polynomialCounter = new PolynomialCounter();
         }
 
+        internal override void SaveState(state.StateWriter writer)
+        {
+            base.SaveState(writer);
+            writer.WriteInt32(_lastResult);
+            _volumeEnvelope.SaveState(writer);
+            _polynomialCounter.SaveState(writer);
+            _lfsr.SaveState(writer);
+        }
+
+        internal override void LoadState(state.StateReader reader) => LoadState(reader, true);
+
+        internal override void LoadState(state.StateReader reader, bool ensureEnd)
+        {
+            base.LoadState(reader, false);
+            _lastResult = reader.ReadRange(1);
+            _volumeEnvelope.LoadState(reader, false);
+            _polynomialCounter.LoadState(reader, false);
+            _lfsr.LoadState(reader, false);
+            if (ensureEnd)
+            {
+                reader.EnsureEnd();
+            }
+        }
+
         public override void Start()
         {
             if (Gbc)

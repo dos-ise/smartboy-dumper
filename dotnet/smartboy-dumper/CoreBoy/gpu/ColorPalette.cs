@@ -18,6 +18,20 @@ namespace CoreBoy.gpu
             _dataAddress = offset + 1;
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteByte(_index);
+            writer.WriteBool(_autoIncrement);
+            writer.WriteIntArray(_palettes);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _index = reader.ReadByte() & 0x3f;
+            _autoIncrement = reader.ReadBool();
+            reader.ReadIntArrayInto(_palettes, 0, _palettes.Length);
+        }
+
         public bool Accepts(int address) => address == _indexAddress || address == _dataAddress;
 
         public void SetByte(int address, int value)

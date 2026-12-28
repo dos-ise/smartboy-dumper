@@ -16,6 +16,30 @@ namespace CoreBoy.sound
             _volumeEnvelope = new VolumeEnvelope();
         }
         
+        internal override void SaveState(state.StateWriter writer)
+        {
+            base.SaveState(writer);
+            writer.WriteInt32(_freqDivider);
+            writer.WriteInt32(_lastOutput);
+            writer.WriteInt32(_i);
+            _volumeEnvelope.SaveState(writer);
+        }
+
+        internal override void LoadState(state.StateReader reader) => LoadState(reader, true);
+
+        internal override void LoadState(state.StateReader reader, bool ensureEnd)
+        {
+            base.LoadState(reader, false);
+            _freqDivider = reader.ReadInt32();
+            _lastOutput = reader.ReadRange(1);
+            _i = reader.ReadRange(7);
+            _volumeEnvelope.LoadState(reader, false);
+            if (ensureEnd)
+            {
+                reader.EnsureEnd();
+            }
+        }
+
         public override void Start()
         {
             _i = 0;

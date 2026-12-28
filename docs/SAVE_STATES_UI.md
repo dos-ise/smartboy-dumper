@@ -1,6 +1,6 @@
 # Save States – UI-Konzept
 
-Status: Entwurf (noch keine Umsetzung)
+Status: In MAUI umgesetzt; der abschließende UI-Test auf dem SmartBoy steht noch aus.
 
 > Klickbarer Prototyp: [`SAVE_STATES_PROTOTYPE.html`](SAVE_STATES_PROTOTYPE.html) (eigenständig, im Browser öffnen).
 

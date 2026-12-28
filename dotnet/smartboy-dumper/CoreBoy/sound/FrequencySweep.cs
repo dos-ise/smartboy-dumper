@@ -115,6 +115,42 @@ namespace CoreBoy.sound
             return freq;
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_period);
+            writer.WriteBool(_negate);
+            writer.WriteInt32(_shift);
+            writer.WriteInt32(_timer);
+            writer.WriteInt32(_shadowFreq);
+            writer.WriteByte(_nr13);
+            writer.WriteByte(_nr14);
+            writer.WriteInt32(_i);
+            writer.WriteBool(_overflow);
+            writer.WriteBool(_counterEnabled);
+            writer.WriteBool(_negging);
+        }
+
+        internal void LoadState(state.StateReader reader) => LoadState(reader, true);
+
+        internal void LoadState(state.StateReader reader, bool ensureEnd)
+        {
+            _period = reader.ReadRange(7);
+            _negate = reader.ReadBool();
+            _shift = reader.ReadRange(7);
+            _timer = reader.ReadInt32();
+            _shadowFreq = reader.ReadRange(2047);
+            _nr13 = reader.ReadByte();
+            _nr14 = reader.ReadByte();
+            _i = reader.ReadRange(Divider - 1);
+            _overflow = reader.ReadBool();
+            _counterEnabled = reader.ReadBool();
+            _negging = reader.ReadBool();
+            if (ensureEnd)
+            {
+                reader.EnsureEnd();
+            }
+        }
+
         public bool IsEnabled() => !_overflow;
     }
 }

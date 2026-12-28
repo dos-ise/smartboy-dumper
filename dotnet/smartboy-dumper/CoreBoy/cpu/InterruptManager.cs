@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 
 namespace CoreBoy.cpu
 {
@@ -14,6 +15,37 @@ namespace CoreBoy.cpu
         public InterruptManager(bool gbc)
         {
             _gbc = gbc;
+        }
+
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteBool(_ime);
+            writer.WriteByte(_interruptFlag);
+            writer.WriteByte(_interruptEnabled);
+            writer.WriteInt32(_pendingEnableInterrupts);
+            writer.WriteInt32(_pendingDisableInterrupts);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            var ime = reader.ReadBool();
+            var interruptFlag = reader.ReadByte();
+            var interruptEnabled = reader.ReadByte();
+            var pendingEnableInterrupts = reader.ReadInt32();
+            var pendingDisableInterrupts = reader.ReadInt32();
+            if ((interruptFlag & 0xe0) != 0xe0 || pendingEnableInterrupts < -1 ||
+                pendingEnableInterrupts > 1 || pendingDisableInterrupts < -1 ||
+                pendingDisableInterrupts > 1 ||
+                pendingEnableInterrupts != -1 && pendingDisableInterrupts != -1)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            _ime = ime;
+            _interruptFlag = interruptFlag;
+            _interruptEnabled = interruptEnabled;
+            _pendingEnableInterrupts = pendingEnableInterrupts;
+            _pendingDisableInterrupts = pendingDisableInterrupts;
         }
 
         public void EnableInterrupts(bool withDelay)

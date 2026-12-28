@@ -17,6 +17,44 @@ namespace CoreBoy.gpu
 
         public int Size() => _count;
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_count);
+            writer.WriteInt32(_buffer.Length);
+            for (var i = 0; i < _buffer.Length; i++)
+            {
+                writer.WriteInt32(_buffer[i]);
+            }
+
+            writer.WriteInt32(_head);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            var count = reader.ReadInt32();
+            var capacity = reader.ReadInt32();
+            if (capacity < 1 || capacity > 256 || count < 0 || count > capacity)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            var buffer = new int[capacity];
+            for (var i = 0; i < capacity; i++)
+            {
+                buffer[i] = reader.ReadInt32();
+            }
+
+            var head = reader.ReadInt32();
+            if (head < 0 || head >= capacity)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            _buffer = buffer;
+            _count = count;
+            _head = head;
+        }
+
         public void Enqueue(int value)
         {
             if (_count == _buffer.Length)

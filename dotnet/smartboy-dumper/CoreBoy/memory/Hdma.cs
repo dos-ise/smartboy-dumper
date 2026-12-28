@@ -25,6 +25,34 @@ namespace CoreBoy.memory
         private int _tick;
 
         public Hdma(IAddressSpace addressSpace) => _addressSpace = addressSpace;
+
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteIntArray(_hdma1234.RawSpace);
+            writer.WriteByte(_gpuMode.HasValue ? (int)_gpuMode.Value : 0xff);
+            writer.WriteBool(_transferInProgress);
+            writer.WriteBool(_hblankTransfer);
+            writer.WriteBool(_lcdEnabled);
+            writer.WriteByte(_length);
+            writer.WriteUInt16(_src);
+            writer.WriteUInt16(_dst);
+            writer.WriteInt32(_tick);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            reader.ReadIntArrayInto(_hdma1234.RawSpace, 0, 4);
+            var mode = reader.ReadByte();
+            _gpuMode = mode == 0xff ? null : (Gpu.Mode)mode;
+            _transferInProgress = reader.ReadBool();
+            _hblankTransfer = reader.ReadBool();
+            _lcdEnabled = reader.ReadBool();
+            _length = reader.ReadByte();
+            _src = reader.ReadUInt16();
+            _dst = reader.ReadUInt16();
+            _tick = reader.ReadInt32();
+        }
+
         public bool Accepts(int address) => address >= Hdma1 && address <= Hdma5;
 
         public void Tick()

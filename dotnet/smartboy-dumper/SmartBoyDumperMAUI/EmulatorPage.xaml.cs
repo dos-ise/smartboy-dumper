@@ -12,12 +12,15 @@ namespace SmartBoyDumperMAUI
     public partial class EmulatorPage : ContentPage
     {
         private string _romPath;
+        private string? _romTitle;
+        private bool _saveStatesPaused;
         private MauiDisplay? _display;
         private MauiController? _controller;
         private MauiSoundOutput? _sound;
         private Gameboy? _gameboy;
         private CancellationTokenSource? _cts;
         private readonly GameboyDrawable _drawable;
+        private readonly SemaphoreSlim _saveStateOperationLock = new(1, 1);
 
         public EmulatorPage(string romPath)
         {
@@ -28,7 +31,12 @@ namespace SmartBoyDumperMAUI
             Screen.Drawable = _drawable;
             WireControls();
             RomMenu.ToggleButton = CenterButton;
+            RomMenu.EmulatorContext = true;
             RomMenu.RomChosen += OnRomChosen;
+            RomMenu.SaveStatesRequested += (_, __) => _ = ShowSaveStatesAsync();
+            SaveStateSheet.SaveRequested += (_, slot) => _ = SaveSlotAsync(slot);
+            SaveStateSheet.LoadRequested += (_, slot) => _ = LoadSlotAsync(slot);
+            SaveStateSheet.CloseRequested += (_, __) => _ = CloseSaveStatesAsync();
         }
 
         protected override void OnAppearing()
@@ -39,8 +47,13 @@ namespace SmartBoyDumperMAUI
             StartEmulator();
         }
 
-        protected override void OnDisappearing()
+        protected override async void OnDisappearing()
         {
+            if (SaveStateSheet.IsOpen && !SaveStateSheet.IsBusy)
+            {
+                await CloseSaveStatesAsync();
+            }
+
             StopEmulator();
             MainActivity.SetImmersiveFullscreen(false);
             base.OnDisappearing();
@@ -57,6 +70,7 @@ namespace SmartBoyDumperMAUI
             {
                 var options = new GameboyOptions(_romPath);
                 var cart = new Cartridge(options);
+                _romTitle = cart.Title;
                 _display = new MauiDisplay();
                 _controller = new MauiController();
                 MauiController.Current = _controller;
@@ -106,6 +120,7 @@ namespace SmartBoyDumperMAUI
 
         private void StopEmulator(bool releaseDrawable = true)
         {
+            _saveStatesPaused = false;
             _cts?.Cancel();
             _cts = null;
 
@@ -157,15 +172,229 @@ namespace SmartBoyDumperMAUI
             await RomMenu.ToggleAsync();
         }
 
-        private void OnRomChosen(object? sender, string path)
+        private async void OnRomChosen(object? sender, string path)
         {
+            if (SaveStateSheet.IsOpen && !SaveStateSheet.IsBusy)
+            {
+                await CloseSaveStatesAsync();
+            }
+
             StopEmulator(releaseDrawable: false);
+            _saveStatesPaused = false;
+            SaveStateSheet.SetContext(null, null);
             _romPath = path;
             StartEmulator();
         }
 
+        private async Task ShowSaveStatesAsync()
+        {
+            if (_gameboy == null || SaveStateSheet.IsOpen || SaveStateSheet.IsBusy) return;
+            if (!await _saveStateOperationLock.WaitAsync(0))
+            {
+                return;
+            }
+
+            try
+            {
+                var gameboy = _gameboy;
+                if (gameboy == null) return;
+
+                SaveStateSheet.SetBusy(true, "Pausing…");
+                await gameboy.PauseAsync();
+                if (!ReferenceEquals(gameboy, _gameboy)) return;
+
+                _saveStatesPaused = true;
+                StatusLabel.Text = "Paused";
+                SaveStateSheet.SetContext(_romPath, _romTitle);
+                await SaveStateSheet.OpenAsync();
+                SaveStateSheet.UpdateSlots(await SaveStateStore.LoadSlotsAsync(_romPath));
+            }
+            catch (Exception ex)
+            {
+                if (_saveStatesPaused && !SaveStateSheet.IsOpen)
+                {
+                    try
+                    {
+                        await ResumeSaveStatesAsync();
+                    }
+                    catch (Exception resumeException)
+                    {
+                        StatusLabel.Text = $"Error: {resumeException.Message}";
+                        return;
+                    }
+                }
+
+                if (SaveStateSheet.IsOpen)
+                {
+                    StatusLabel.Text = "Paused";
+                    SaveStateSheet.ShowError($"Couldn't open save states. {ex.Message}");
+                }
+                else
+                {
+                    StatusLabel.Text = $"Error: {ex.Message}";
+                }
+            }
+            finally
+            {
+                SaveStateSheet.SetBusy(false);
+                _saveStateOperationLock.Release();
+            }
+        }
+
+        private async Task SaveSlotAsync(int slot)
+        {
+            if (!await TryBeginSaveStateOperationAsync("Saving…")) return;
+            var gameboy = _gameboy;
+            try
+            {
+                if (gameboy == null || !_saveStatesPaused)
+                {
+                    throw new InvalidOperationException("The emulator is not paused.");
+                }
+
+                var state = await gameboy.CaptureSaveStateAsync();
+                var thumbnail = await CaptureThumbnailAsync();
+                await SaveStateStore.SaveAsync(_romPath, slot, state, thumbnail);
+                SaveStateSheet.UpdateSlots(await SaveStateStore.LoadSlotsAsync(_romPath));
+                StatusLabel.Text = "Paused";
+            }
+            catch (Exception ex)
+            {
+                SaveStateSheet.ShowError($"Couldn't save state. {ex.Message}");
+            }
+            finally
+            {
+                SaveStateSheet.SetBusy(false);
+                _saveStateOperationLock.Release();
+            }
+        }
+
+        private async Task LoadSlotAsync(int slot)
+        {
+            if (!await TryBeginSaveStateOperationAsync("Loading…")) return;
+            try
+            {
+                var gameboy = _gameboy;
+                if (gameboy == null || !_saveStatesPaused)
+                {
+                    throw new InvalidOperationException("The emulator is not paused.");
+                }
+
+                var state = await SaveStateStore.ReadAsync(_romPath, slot);
+                await gameboy.RestoreSaveStateAsync(state);
+                var loadedGameboy = _gameboy;
+                var loaded = loadedGameboy != null && ReferenceEquals(gameboy, loadedGameboy);
+                var closeRequested = loaded && SaveStateSheet.IsOpen;
+                SaveStateSheet.SetBusy(false);
+                if (closeRequested)
+                {
+                    await SaveStateSheet.CloseAsync();
+                    try
+                    {
+                        await ResumeSaveStatesAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        StatusLabel.Text = $"Error: {ex.Message}";
+                        _saveStatesPaused = true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                SaveStateSheet.ShowError($"Couldn't load state. {ex.Message}");
+            }
+            finally
+            {
+                SaveStateSheet.SetBusy(false);
+                _saveStateOperationLock.Release();
+            }
+        }
+
+        private async Task CloseSaveStatesAsync()
+        {
+            if (!SaveStateSheet.IsOpen || SaveStateSheet.IsBusy) return;
+            if (!await _saveStateOperationLock.WaitAsync(0)) return;
+            try
+            {
+                await SaveStateSheet.CloseAsync();
+                try
+                {
+                    await ResumeSaveStatesAsync();
+                }
+                catch (Exception ex)
+                {
+                    if (SaveStateSheet.IsOpen)
+                    {
+                        SaveStateSheet.ShowError($"Couldn't resume the emulator. {ex.Message}");
+                    }
+                    else
+                    {
+                        StatusLabel.Text = $"Error: {ex.Message}";
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                SaveStateSheet.ShowError($"Couldn't close save states. {ex.Message}");
+            }
+            finally
+            {
+                _saveStateOperationLock.Release();
+            }
+        }
+
+        private async Task<bool> TryBeginSaveStateOperationAsync(string message)
+        {
+            if (!SaveStateSheet.IsOpen || SaveStateSheet.IsBusy || !await _saveStateOperationLock.WaitAsync(0))
+            {
+                return false;
+            }
+
+            SaveStateSheet.SetBusy(true, message);
+            return true;
+        }
+
+        private async Task ResumeSaveStatesAsync()
+        {
+            if (!_saveStatesPaused) return;
+            var gameboy = _gameboy;
+            if (gameboy == null) return;
+
+            await gameboy.ResumeAsync();
+            _saveStatesPaused = false;
+            StatusLabel.Text = "Running";
+        }
+
+        private async Task<byte[]?> CaptureThumbnailAsync()
+        {
+            var display = _display;
+            if (display?.TrySnapshotFrame(out var frame) != true) return null;
+
+            return await Task.Run(() =>
+            {
+                using var bitmap = Android.Graphics.Bitmap.CreateBitmap(
+                    MauiDisplay.DisplayWidth, MauiDisplay.DisplayHeight, Android.Graphics.Bitmap.Config.Argb8888!);
+                bitmap.SetPixels(frame, 0, MauiDisplay.DisplayWidth, 0, 0,
+                    MauiDisplay.DisplayWidth, MauiDisplay.DisplayHeight);
+                using var stream = new MemoryStream();
+                if (!bitmap.Compress(Android.Graphics.Bitmap.CompressFormat.Png, 100, stream))
+                {
+                    throw new IOException("Could not create the save-state thumbnail.");
+                }
+
+                return stream.ToArray();
+            });
+        }
+
         protected override bool OnBackButtonPressed()
         {
+            if (SaveStateSheet.IsOpen)
+            {
+                MainThread.BeginInvokeOnMainThread(async () => await CloseSaveStatesAsync());
+                return true;
+            }
+
             if (RomMenu.IsOpen)
             {
                 MainThread.BeginInvokeOnMainThread(async () => await RomMenu.CloseAsync());

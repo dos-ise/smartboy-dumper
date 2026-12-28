@@ -30,6 +30,36 @@ namespace CoreBoy.sound
             Gbc = gbc;
         }
 
+        internal virtual void SaveState(state.StateWriter writer)
+        {
+            writer.WriteBool(DacEnabled);
+            writer.WriteBool(ChannelEnabled);
+            writer.WriteByte(Nr0);
+            writer.WriteByte(Nr1);
+            writer.WriteByte(Nr2);
+            writer.WriteByte(Nr3);
+            writer.WriteByte(Nr4);
+            Length.SaveState(writer);
+        }
+
+        internal virtual void LoadState(state.StateReader reader) => LoadState(reader, true);
+
+        internal virtual void LoadState(state.StateReader reader, bool ensureEnd)
+        {
+            DacEnabled = reader.ReadBool();
+            ChannelEnabled = reader.ReadBool();
+            Nr0 = reader.ReadByte();
+            Nr1 = reader.ReadByte();
+            Nr2 = reader.ReadByte();
+            Nr3 = reader.ReadByte();
+            Nr4 = reader.ReadByte();
+            Length.LoadState(reader, false);
+            if (ensureEnd)
+            {
+                reader.EnsureEnd();
+            }
+        }
+
         public abstract int Tick();
         protected abstract void Trigger();
 

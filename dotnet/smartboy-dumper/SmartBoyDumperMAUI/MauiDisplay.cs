@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using CoreBoy.gpu;
 using CoreBoy.gui;
@@ -149,6 +150,21 @@ namespace SmartBoyDumperMAUI
             }
 
             return true;
+        }
+
+        public bool TrySnapshotFrame(out int[] frame)
+        {
+            lock (_lockObject)
+            {
+                if (_publishedFrame.All(pixel => pixel == 0))
+                {
+                    frame = Array.Empty<int>();
+                    return false;
+                }
+
+                frame = (int[])_publishedFrame.Clone();
+                return true;
+            }
         }
 
         public void ReleaseFrame(int[] frame)

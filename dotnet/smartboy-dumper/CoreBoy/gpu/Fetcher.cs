@@ -201,6 +201,77 @@ namespace CoreBoy.gpu
             }
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32((int)_state);
+            writer.WriteBool(_fetchingDisabled);
+            writer.WriteInt32(_mapAddress);
+            writer.WriteInt32(_xOffset);
+            writer.WriteInt32(_tileDataAddress);
+            writer.WriteBool(_tileIdSigned);
+            writer.WriteInt32(_tileLine);
+            writer.WriteInt32(_tileId);
+            writer.WriteInt32(_tileAttributes?.Value ?? -1);
+            writer.WriteInt32(_tileData1);
+            writer.WriteInt32(_tileData2);
+            writer.WriteInt32(_spriteTileLine);
+            writer.WriteInt32(_spriteOamIndex);
+            writer.WriteInt32(_spriteAttributes?.Value ?? -1);
+            writer.WriteInt32(_spriteOffset);
+            writer.WriteInt32(_spriteHeight);
+            writer.WriteInt32(_divider);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _state = (State)reader.ReadRange(9);
+            _fetchingDisabled = reader.ReadBool();
+            _mapAddress = reader.ReadInt32();
+            _xOffset = reader.ReadInt32();
+            _tileDataAddress = reader.ReadInt32();
+            _tileIdSigned = reader.ReadBool();
+            _tileLine = reader.ReadInt32();
+            _tileId = reader.ReadInt32();
+            var tileAttributes = reader.ReadInt32();
+            if (tileAttributes < -1 || tileAttributes > 255)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            _tileAttributes = tileAttributes < 0 ? null : TileAttributes.ValueOf(tileAttributes);
+            _tileData1 = reader.ReadInt32();
+            _tileData2 = reader.ReadInt32();
+            _spriteTileLine = reader.ReadInt32();
+            _spriteOamIndex = reader.ReadInt32();
+            var spriteAttributes = reader.ReadInt32();
+            if (spriteAttributes < -1 || spriteAttributes > 255)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            _spriteAttributes = spriteAttributes < 0 ? null : TileAttributes.ValueOf(spriteAttributes);
+            _spriteOffset = reader.ReadInt32();
+            _spriteHeight = reader.ReadInt32();
+            _divider = reader.ReadInt32();
+            if (_divider < 1 || _divider > 2 ||
+                _spriteOamIndex < -1 || _spriteOamIndex >= 10 ||
+                SpriteInProgress() && (_spriteOamIndex < 0 || _spriteHeight is not (8 or 16)))
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            _sprite = null;
+            if (_spriteOamIndex >= 0 && _spriteOamIndex < 10 && _state >= State.ReadSpriteTileId)
+            {
+                // PixelTransfer restores the sprite reference from its OAM array.
+            }
+        }
+
+        internal void RestoreSpriteReference(OamSearch.SpritePosition[] sprites)
+        {
+            _sprite = _spriteOamIndex >= 0 && _spriteOamIndex < sprites.Length ? sprites[_spriteOamIndex] : null;
+        }
+
         private int GetTileData(int tileId, int line, int byteNumber, int tileDataAddress, bool signed,
             TileAttributes attr, int tileHeight)
         {

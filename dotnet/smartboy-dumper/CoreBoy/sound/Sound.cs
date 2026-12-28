@@ -285,6 +285,49 @@ namespace CoreBoy.sound
             }
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            _ram.SaveState(writer);
+            writer.WriteInt64(_sampleAccumulator);
+            writer.WriteInt64(_leftSum);
+            writer.WriteInt64(_rightSum);
+            writer.WriteInt32(_sampleCount);
+            writer.WriteInt32(_mixedLeft);
+            writer.WriteInt32(_mixedRight);
+            writer.WriteIntArray(_lastChannels);
+            writer.WriteBool(_mixerDirty);
+            writer.WriteBool(_enabled);
+            foreach (var channel in _allModes)
+            {
+                channel.SaveState(writer);
+            }
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _ram.LoadState(reader);
+            _sampleAccumulator = reader.ReadInt64();
+            _leftSum = reader.ReadInt64();
+            _rightSum = reader.ReadInt64();
+            _sampleCount = reader.ReadRange(int.MaxValue);
+            _mixedLeft = reader.ReadInt32();
+            _mixedRight = reader.ReadInt32();
+            reader.ReadIntArrayInto(_lastChannels, 0, _lastChannels.Length);
+            _mixerDirty = reader.ReadBool();
+            _enabled = reader.ReadBool();
+            foreach (var channel in _allModes)
+            {
+                channel.LoadState(reader, false);
+            }
+
+            reader.EnsureEnd();
+            if (_enabled && !_outputStarted)
+            {
+                _outputStarted = true;
+                _output.Start();
+            }
+        }
+
         public void EnableChannel(int i, bool enabled) => _overridenEnabled[i] = enabled;
     }
 }

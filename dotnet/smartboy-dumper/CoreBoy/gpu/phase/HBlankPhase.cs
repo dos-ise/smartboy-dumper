@@ -5,6 +5,13 @@ namespace CoreBoy.gpu.phase
 
         private int _ticks;
 
+        internal void SaveState(state.StateWriter writer) => writer.WriteInt32(_ticks);
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _ticks = reader.ReadRange(456);
+        }
+
         public HBlankPhase Start(int ticksInLine)
         {
             _ticks = ticksInLine;

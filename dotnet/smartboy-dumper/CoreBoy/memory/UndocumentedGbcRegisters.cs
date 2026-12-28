@@ -14,6 +14,18 @@ namespace CoreBoy.memory
             _ram.SetByte(0xff75, 0x8f);
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteByte(_xff6C);
+            _ram.SaveState(writer);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _xff6C = reader.ReadByte();
+            _ram.LoadState(reader);
+        }
+
         public bool Accepts(int address) => address == 0xff6c || _ram.Accepts(address);
 
         public void SetByte(int address, int value)

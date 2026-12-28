@@ -51,6 +51,38 @@ namespace CoreBoy.sound
             }
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_initialVolume);
+            writer.WriteInt32(_envelopeDirection);
+            writer.WriteInt32(_sweep);
+            writer.WriteInt32(_volume);
+            writer.WriteBool(_finished);
+            writer.WriteInt32(_i);
+        }
+
+        internal void LoadState(state.StateReader reader) => LoadState(reader, true);
+
+        internal void LoadState(state.StateReader reader, bool ensureEnd)
+        {
+            _initialVolume = reader.ReadRange(15);
+            var envelopeDirection = reader.ReadInt32();
+            if (envelopeDirection < -1 || envelopeDirection > 1)
+            {
+                throw new System.IO.InvalidDataException("The save state file is damaged.");
+            }
+
+            _envelopeDirection = envelopeDirection;
+            _sweep = reader.ReadRange(7);
+            _volume = reader.ReadRange(15);
+            _finished = reader.ReadBool();
+            _i = reader.ReadInt32();
+            if (ensureEnd)
+            {
+                reader.EnsureEnd();
+            }
+        }
+
         public int GetVolume() => IsEnabled() ? _volume : _initialVolume;
     }
 

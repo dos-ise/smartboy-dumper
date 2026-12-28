@@ -19,5 +19,7 @@ namespace CoreBoy.gpu
         public int GetByte(int address) => _value;
         public void Set(int val) => _value = val;
         public int Get() => _value;
+        internal void SaveState(state.StateWriter writer) => writer.WriteByte(_value);
+        internal void LoadState(state.StateReader reader) => _value = reader.ReadByte();
     }
 }
