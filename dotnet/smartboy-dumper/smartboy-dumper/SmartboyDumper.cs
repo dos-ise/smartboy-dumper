@@ -12,7 +12,7 @@ namespace smartboy_dumper
         public SmartboyException(string message) : base(message) { }
     }
 
-    public class SmartboyDumper : IDisposable
+    public class SmartboyDumper : ICartridgeDumper
     {
         private const int BankSize = 16 * 1024;
 
