@@ -86,7 +86,7 @@ namespace CoreBoy.cpu
             writer.WriteIntArray(_operand);
             writer.WriteInt32(_operandIndex);
             writer.WriteInt32(_opIndex);
-            writer.WriteByte(_opContext);
+            writer.WriteInt32(_opContext);
             writer.WriteInt32(_interruptFlag);
             writer.WriteInt32(_interruptEnabled);
             writer.WriteInt32(_requestedIrq?.Ordinal ?? -1);
@@ -94,7 +94,7 @@ namespace CoreBoy.cpu
             writer.WriteBool(_haltBugMode);
         }
 
-        internal void LoadState(state.StateReader reader)
+        internal void LoadState(state.StateReader reader, bool legacyByteOpContext = false)
         {
             Registers.LoadState(reader);
             State = (State)reader.ReadRange((int)State.HALTED);
@@ -103,7 +103,7 @@ namespace CoreBoy.cpu
             reader.ReadIntArrayInto(_operand, 0, _operand.Length);
             _operandIndex = reader.ReadInt32();
             _opIndex = reader.ReadInt32();
-            _opContext = reader.ReadByte();
+            _opContext = legacyByteOpContext ? reader.ReadByte() : reader.ReadInt32();
             _interruptFlag = reader.ReadInt32();
             _interruptEnabled = reader.ReadInt32();
             var irqOrdinal = reader.ReadInt32();
@@ -119,7 +119,8 @@ namespace CoreBoy.cpu
             CurrentOpcode = null;
             _ops = null;
             if (_opcode1 < 0 || _opcode1 > 0xff || _opcode2 < 0 || _opcode2 > 0xff ||
-                _operandIndex < 0 || _operandIndex > 2 || _clockCycle < 0 ||
+                _operandIndex < 0 || _operandIndex > 2 || _opContext < 0 || _opContext > 0xffff ||
+                _clockCycle < 0 ||
                 _interruptFlag < 0 || _interruptFlag > 0xff ||
                 _interruptEnabled < 0 || _interruptEnabled > 0xff)
             {

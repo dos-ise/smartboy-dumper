@@ -338,7 +338,7 @@ namespace CoreBoy
             {
                 writer.WriteSection(SaveStateFormat.SectionMeta, section =>
                 {
-                    section.WriteInt32(1);
+                    section.WriteInt32(2);
                     section.WriteInt32(_cartridgeRamSize);
                     section.WriteInt32(_cartridge.RomBanks);
                     section.WriteInt32(_cartridge.RamBanks);
@@ -424,7 +424,10 @@ namespace CoreBoy
         private void ApplySaveState(SaveStateFile file, long emulatedTicks)
         {
             LoadComponent(file, SaveStateFormat.SectionSpeedMode, SpeedMode.LoadState);
-            LoadComponent(file, SaveStateFormat.SectionCpu, Cpu.LoadState);
+            var metadata = file.OpenSection(SaveStateFormat.SectionMeta);
+            var stateVersion = metadata.ReadInt32();
+            LoadComponent(file, SaveStateFormat.SectionCpu,
+                reader => Cpu.LoadState(reader, stateVersion == 1));
             LoadComponent(file, SaveStateFormat.SectionInterrupts, _interruptManager.LoadState);
             LoadComponent(file, SaveStateFormat.SectionTimer, _timer.LoadState);
             LoadComponent(file, SaveStateFormat.SectionDma, _dma.LoadState);
@@ -495,7 +498,8 @@ namespace CoreBoy
             }
 
             var reader = file.OpenSection(SaveStateFormat.SectionMeta);
-            if (reader.ReadInt32() != 1 ||
+            var stateVersion = reader.ReadInt32();
+            if ((stateVersion != 1 && stateVersion != 2) ||
                 reader.ReadInt32() != _cartridgeRamSize ||
                 reader.ReadInt32() != _cartridge.RomBanks ||
                 reader.ReadInt32() != _cartridge.RamBanks ||
