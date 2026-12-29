@@ -55,7 +55,7 @@
         <VerticalStackLayout Grid.Row="0" Padding="20,16" Spacing="12" VerticalOptions="Start">
 
             <VerticalStackLayout Spacing="0">
-                <Label Text="Game Boy Dumper"
+                <Label Text="Smartboy Companion"
                        FontSize="20" FontAttributes="Bold"
                        TextColor="{StaticResource TextPrimary}" />
                 <Label Text="Game Boy Cartridge Backup"
