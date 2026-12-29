@@ -8,6 +8,11 @@ namespace SmartBoyDumperMAUI
         private bool _isOpen;
         private bool _isBusy;
 
+        public RomMenuView()
+        {
+            InitializeComponent();
+        }
+
         public Button? ToggleButton { get; set; }
 
         public bool IsOpen => _isOpen;

@@ -65,6 +65,52 @@ public sealed class CpuSaveStateTests
     }
 
     [Fact]
+    public void PopIntermediateContextRoundTripsAsSixteenBits()
+    {
+        var source = CreateCpu(0x200);
+        var memory = (TestAddressSpace)source.AddressSpace;
+        memory.Write(0x200, 0xc1); // POP BC
+        memory.Write(0x4000, 0x34);
+        memory.Write(0x4001, 0x12);
+        source.Cpu.Registers.SP = 0x4000;
+        for (var i = 0; i < 8; i++)
+        {
+            source.Cpu.Tick();
+        }
+
+        var restored = CreateCpu(0x200, Capture(source.Cpu));
+        ((TestAddressSpace)restored.AddressSpace).Write(0x200, 0xc1);
+        ((TestAddressSpace)restored.AddressSpace).Write(0x4000, 0x34);
+        ((TestAddressSpace)restored.AddressSpace).Write(0x4001, 0x12);
+        for (var i = 0; i < 8; i++)
+        {
+            source.Cpu.Tick();
+            restored.Cpu.Tick();
+        }
+
+        Assert.Equal(source.Cpu.Registers.BC, restored.Cpu.Registers.BC);
+        Assert.Equal(0x1234, restored.Cpu.Registers.BC);
+    }
+
+    [Fact]
+    public void LoadsLegacyByteOpContext()
+    {
+        var source = CreateCpu(0x200);
+        source.Cpu.Tick();
+        var currentState = Capture(source.Cpu);
+        BinaryPrimitives.WriteInt32LittleEndian(currentState.AsSpan(40), 2);
+        var legacyState = new byte[currentState.Length - 3];
+        Array.Copy(currentState, 0, legacyState, 0, 45);
+        Array.Copy(currentState, 48, legacyState, 45, currentState.Length - 48);
+
+        var restored = CreateCpu(0x200);
+        restored.Cpu.LoadState(new StateReader(legacyState), legacyByteOpContext: true);
+
+        Assert.Equal(source.Cpu.State, restored.Cpu.State);
+        Assert.Equal(source.Cpu.Registers.PC, restored.Cpu.Registers.PC);
+    }
+
+    [Fact]
     public void RestoreRejectsInvalidCpuIndices()
     {
         var source = CreateCpu(0x200);

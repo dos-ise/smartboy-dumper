@@ -111,7 +111,7 @@ namespace CoreBoy.gpu.phase
             _state = reader.ReadBool() ? State.ReadingX : State.ReadingY;
             _spriteY = reader.ReadRange(255);
             _spriteX = reader.ReadRange(255);
-            _i = reader.ReadRange(39);
+            _i = reader.ReadRange(40);
             for (var index = 0; index < _sprites.Length; index++)
             {
                 var sprite = _sprites[index];
