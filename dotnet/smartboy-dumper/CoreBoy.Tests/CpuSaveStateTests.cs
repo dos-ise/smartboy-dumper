@@ -98,6 +98,7 @@ public sealed class CpuSaveStateTests
         var source = CreateCpu(0x200);
         source.Cpu.Tick();
         var currentState = Capture(source.Cpu);
+        BinaryPrimitives.WriteInt32LittleEndian(currentState.AsSpan(40), 2);
         var legacyState = new byte[currentState.Length - 3];
         Array.Copy(currentState, 0, legacyState, 0, 45);
         Array.Copy(currentState, 48, legacyState, 45, currentState.Length - 48);

@@ -129,10 +129,13 @@ namespace CoreBoy.cpu
 
             if (State == State.OPCODE || State == State.HALTED || State == State.STOPPED)
             {
-                if (_operandIndex != 0 || _opIndex != 0 || _requestedIrq != null)
+                if (_operandIndex != 0 || _requestedIrq != null)
                 {
                     throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
                 }
+
+                _opIndex = 0;
+                _opContext = 0;
             }
             else if (State == State.EXT_OPCODE)
             {
