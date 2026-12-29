@@ -45,6 +45,34 @@ namespace CoreBoy.cpu
             L = GetLsb(hl);
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteByte(A);
+            writer.WriteByte(B);
+            writer.WriteByte(C);
+            writer.WriteByte(D);
+            writer.WriteByte(E);
+            writer.WriteByte(H);
+            writer.WriteByte(L);
+            writer.WriteUInt16(SP);
+            writer.WriteUInt16(PC);
+            writer.WriteByte(Flags.FlagsByte);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            A = reader.ReadByte();
+            B = reader.ReadByte();
+            C = reader.ReadByte();
+            D = reader.ReadByte();
+            E = reader.ReadByte();
+            H = reader.ReadByte();
+            L = reader.ReadByte();
+            SP = reader.ReadUInt16();
+            PC = reader.ReadUInt16();
+            Flags.SetFlagsByte(reader.ReadByte());
+        }
+
         public void IncrementPc() => PC = (PC + 1) & 0xffff;
         public void IncrementSp() => SP = (SP + 1) & 0xffff;
         public void DecrementSp() => SP = (SP - 1) & 0xffff;

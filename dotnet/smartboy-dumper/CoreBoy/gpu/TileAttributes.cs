@@ -19,6 +19,7 @@ namespace CoreBoy.gpu
         }
 
         private TileAttributes(int value) => _value = value;
+        internal int Value => _value;
         public static TileAttributes ValueOf(int value) => Attributes[value];
         public bool IsPriority() => (_value & (1 << 7)) != 0;
         public bool IsYFlip() => (_value & (1 << 6)) != 0;

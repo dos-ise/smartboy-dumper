@@ -15,6 +15,17 @@ namespace CoreBoy.memory
             _offset = offset;
         }
 
+        internal int[] RawSpace => _space;
+        internal int Offset => _offset;
+        internal int Size => _length;
+
+        internal void SaveState(state.StateWriter writer) => writer.WriteByteIntArray(_space);
+
+        internal void LoadState(state.StateReader reader)
+        {
+            reader.ReadByteIntArrayInto(_space, 0, _space.Length);
+        }
+
         public bool Accepts(int address) => address >= _offset && address < _offset + _length;
         public void SetByte(int address, int value) => _space[address - _offset] = value;
 

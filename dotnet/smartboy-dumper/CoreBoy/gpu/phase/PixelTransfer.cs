@@ -142,6 +142,48 @@ namespace CoreBoy.gpu.phase
             return true;
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_spriteCount);
+            writer.WriteInt32(_droppedPixels);
+            writer.WriteInt32(_x);
+            writer.WriteBool(_window);
+            writer.WriteInt32(_scx);
+            writer.WriteInt32(_scy);
+            writer.WriteInt32(_ly);
+            writer.WriteInt32(_wy);
+            writer.WriteInt32(_wx);
+            writer.WriteInt32(_scxMod8);
+            writer.WriteBool(_bgEnabled);
+            writer.WriteBool(_windowEnabled);
+            writer.WriteBool(_objEnabled);
+            writer.WriteBool(_modeCheck);
+            _fifo.SaveState(writer);
+            _fetcher.SaveState(writer);
+        }
+
+        internal void LoadState(state.StateReader reader, OamSearch.SpritePosition[] sprites)
+        {
+            _sprites = sprites;
+            _spriteCount = reader.ReadRange(sprites.Length);
+            _droppedPixels = reader.ReadInt32();
+            _x = reader.ReadInt32();
+            _window = reader.ReadBool();
+            _scx = reader.ReadInt32();
+            _scy = reader.ReadInt32();
+            _ly = reader.ReadInt32();
+            _wy = reader.ReadInt32();
+            _wx = reader.ReadInt32();
+            _scxMod8 = reader.ReadInt32();
+            _bgEnabled = reader.ReadBool();
+            _windowEnabled = reader.ReadBool();
+            _objEnabled = reader.ReadBool();
+            _modeCheck = reader.ReadBool();
+            _fifo.LoadState(reader);
+            _fetcher.LoadState(reader);
+            _fetcher.RestoreSpriteReference(sprites);
+        }
+
         private void StartFetchingBackground()
         {
             var bgX = _scx / 0x08;

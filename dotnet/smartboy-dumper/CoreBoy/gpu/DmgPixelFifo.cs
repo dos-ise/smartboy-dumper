@@ -1,3 +1,4 @@
+using System.IO;
 using CoreBoy.memory;
 
 namespace CoreBoy.gpu
@@ -15,6 +16,24 @@ namespace CoreBoy.gpu
         {
             _display = display;
             _registers = registers;
+        }
+
+        public void SaveState(state.StateWriter writer)
+        {
+            Pixels.SaveState(writer);
+            _palettes.SaveState(writer);
+            _pixelType.SaveState(writer);
+        }
+
+        public void LoadState(state.StateReader reader)
+        {
+            Pixels.LoadState(reader);
+            _palettes.LoadState(reader);
+            _pixelType.LoadState(reader);
+            if (Pixels.Size() != _palettes.Size() || Pixels.Size() != _pixelType.Size())
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
         }
 
         public int GetLength() => Pixels.Size();

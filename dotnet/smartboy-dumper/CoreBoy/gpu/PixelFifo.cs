@@ -8,5 +8,7 @@ namespace CoreBoy.gpu
         void Enqueue8Pixels(int[] pixels, TileAttributes tileAttributes);
         void SetOverlay(int[] pixelLine, int offset, TileAttributes flags, int oamIndex);
         void Clear();
+        void SaveState(state.StateWriter writer);
+        void LoadState(state.StateReader reader);
     }
 }

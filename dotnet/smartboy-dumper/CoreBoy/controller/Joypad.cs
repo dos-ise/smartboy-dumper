@@ -13,6 +13,14 @@ namespace CoreBoy.controller
             controller.SetButtonListener(new JoyPadButtonListener(interruptManager, _buttons));
         }
 
+        internal void SaveState(state.StateWriter writer) => writer.WriteByte(_p1);
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _p1 = reader.ReadByte() & 0b00110000;
+            _buttons.Clear();
+        }
+
         public bool Accepts(int address)
         {
             return address == 0xff00;

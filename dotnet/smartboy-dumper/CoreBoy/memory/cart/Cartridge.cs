@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using CoreBoy.memory.cart.battery;
 using CoreBoy.memory.cart.type;
@@ -20,23 +21,51 @@ namespace CoreBoy.memory.cart
         }
 
         private readonly IAddressSpace _addressSpace;
+        private readonly CartridgeType _type;
+        private readonly int _romBanks;
+        private readonly int _ramBanks;
+        private readonly byte[] _romSha256;
+        private readonly int _romSize;
+        private readonly int _romCgbFlag;
         private int _dmgBootstrap;
         
         public bool Gbc { get; }
         public string Title { get; }
 
+        internal CartridgeType Type => _type;
+        internal int CartridgeTypeId => (int) _type;
+        internal int MapperId => _type.IsMbc1() ? 1 : _type.IsMbc2() ? 2 : _type.IsMbc3() ? 3 : _type.IsMbc5() ? 4 : 0;
+        internal int RomBanks => _romBanks;
+        internal int RamBanks => _ramBanks;
+        internal IAddressSpace Mapper => _addressSpace;
+        internal byte[] RomSha256 => _romSha256;
+        internal int RomSize => _romSize;
+        internal int RomCgbFlag => _romCgbFlag;
+        internal int DmgBootstrap
+        {
+            get => _dmgBootstrap;
+            set => _dmgBootstrap = value & 1;
+        }
+
         public Cartridge(GameboyOptions options)
         {
             var file = options.RomFile;
-            var rom = LoadFile(file);
+            var bytes = File.ReadAllBytes(file.FullName);
+            _romSize = bytes.Length;
+            _romSha256 = SHA256.HashData(bytes);
+            var rom = bytes.Select(x => (int)x).ToArray();
             var type = CartridgeTypeExtensions.GetById(rom[0x0147]);
+            _type = type;
             
             Title = GetTitle(rom);
             // LOG.debug("Cartridge {}, type: {}", title, type);
             
             var gameboyType = GetFlag(rom[0x0143]);
+            _romCgbFlag = rom[0x0143];
             var romBanks = GetRomBanks(rom[0x0148]);
             var ramBanks = GetRamBanks(rom[0x0149]);
+            _romBanks = romBanks;
+            _ramBanks = ramBanks;
             
             if (ramBanks == 0 && type.IsRam())
             {
@@ -190,6 +219,144 @@ namespace CoreBoy.memory.cart
                 0xc0 => GameboyTypeFlag.CGB,
                 _ => GameboyTypeFlag.NON_CGB
             };
+        }
+
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_dmgBootstrap);
+            SaveMapperState(writer);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _dmgBootstrap = reader.ReadRange(1);
+            LoadMapperState(reader);
+            reader.EnsureEnd();
+        }
+
+        internal void SaveMapperState(state.StateWriter writer)
+        {
+            switch (_addressSpace)
+            {
+                case Mbc1 mapper:
+                    mapper.SaveState(writer);
+                    break;
+                case Mbc2 mapper:
+                    mapper.SaveState(writer);
+                    break;
+                case Mbc3 mapper:
+                    mapper.SaveState(writer);
+                    break;
+                case Mbc5 mapper:
+                    mapper.SaveState(writer);
+                    break;
+                case Rom mapper:
+                    mapper.SaveState(writer);
+                    break;
+                default:
+                    throw new System.InvalidOperationException("Unsupported cartridge mapper.");
+            }
+        }
+
+        internal void LoadMapperState(state.StateReader reader)
+        {
+            switch (_addressSpace)
+            {
+                case Mbc1 mapper:
+                    mapper.LoadStateContent(reader);
+                    break;
+                case Mbc2 mapper:
+                    mapper.LoadStateContent(reader);
+                    break;
+                case Mbc3 mapper:
+                    mapper.LoadStateContent(reader);
+                    break;
+                case Mbc5 mapper:
+                    mapper.LoadStateContent(reader);
+                    break;
+                case Rom mapper:
+                    mapper.LoadState(reader);
+                    break;
+                default:
+                    throw new System.InvalidOperationException("Unsupported cartridge mapper.");
+            }
+        }
+
+        internal void SaveRtcState(state.StateWriter writer)
+        {
+            if (_addressSpace is Mbc3 mapper)
+            {
+                mapper.SaveRtcState(writer);
+            }
+        }
+
+        internal void LoadRtcState(state.StateReader reader)
+        {
+            if (_addressSpace is Mbc3 mapper)
+            {
+                mapper.LoadRtcState(reader);
+            }
+
+            reader.EnsureEnd();
+        }
+
+        internal void SaveSram(state.StateWriter writer)
+        {
+            switch (_addressSpace)
+            {
+                case Mbc1 mapper:
+                    mapper.SaveSramState(writer);
+                    break;
+                case Mbc2 mapper:
+                    mapper.SaveSramState(writer);
+                    break;
+                case Mbc3 mapper:
+                    mapper.SaveSramState(writer);
+                    break;
+                case Mbc5 mapper:
+                    mapper.SaveSramState(writer);
+                    break;
+            }
+        }
+
+        internal void LoadSram(state.StateReader reader)
+        {
+            switch (_addressSpace)
+            {
+                case Mbc1 mapper:
+                    mapper.LoadSramState(reader);
+                    break;
+                case Mbc2 mapper:
+                    mapper.LoadSramState(reader);
+                    break;
+                case Mbc3 mapper:
+                    mapper.LoadSramState(reader);
+                    break;
+                case Mbc5 mapper:
+                    mapper.LoadSramState(reader);
+                    break;
+            }
+
+            reader.EnsureEnd();
+        }
+
+        internal void SaveBattery()
+        {
+            switch (_addressSpace)
+            {
+                case Mbc1 mapper:
+                    mapper.SaveBattery();
+                    break;
+                case Mbc2 mapper:
+                    mapper.SaveBattery();
+                    break;
+                case Mbc3 mapper:
+                    mapper.SaveBattery();
+                    break;
+                case Mbc5 mapper:
+                    mapper.SaveBattery();
+                    break;
+            }
         }
     }
 }

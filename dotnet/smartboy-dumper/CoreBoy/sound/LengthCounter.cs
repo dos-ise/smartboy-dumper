@@ -80,6 +80,31 @@ namespace CoreBoy.sound
             Enabled = enable;
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt64(_i);
+            writer.WriteBool(Enabled);
+            writer.WriteInt32(Length);
+        }
+
+        internal void LoadState(state.StateReader reader) => LoadState(reader, true);
+
+        internal void LoadState(state.StateReader reader, bool ensureEnd)
+        {
+            _i = reader.ReadInt64();
+            Enabled = reader.ReadBool();
+            Length = reader.ReadRange(_fullLength);
+            if (_i < 0 || _i >= _divider)
+            {
+                throw new System.IO.InvalidDataException("The save state file is damaged.");
+            }
+
+            if (ensureEnd)
+            {
+                reader.EnsureEnd();
+            }
+        }
+
         public override string ToString()
         {
             return $"LengthCounter[l={Length},f={_fullLength},c={_i},{(Enabled ? "enabled" : "disabled")}]";

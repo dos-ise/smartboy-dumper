@@ -373,6 +373,70 @@ namespace CoreBoy.gpu
             return _lcdEnabled;
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            ((Ram)_videoRam0).SaveState(writer);
+            if (_videoRam1 != null)
+            {
+                ((Ram)_videoRam1).SaveState(writer);
+            }
+
+            ((Ram)_oamRam).SaveState(writer);
+            _lcdc.SaveState(writer);
+            _r.SaveState(writer);
+            _bgPalette.SaveState(writer);
+            _oamPalette.SaveState(writer);
+            writer.WriteBool(_lcdEnabled);
+            writer.WriteInt32(_lcdEnabledDelay);
+            writer.WriteInt32(_ticksInLine);
+            writer.WriteInt32((int)_mode);
+            _oamSearchPhase.SaveState(writer);
+            _pixelTransferPhase.SaveState(writer);
+            _hBlankPhase.SaveState(writer);
+            _vBlankPhase.SaveState(writer);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            ((Ram)_videoRam0).LoadState(reader);
+            if (_videoRam1 != null)
+            {
+                ((Ram)_videoRam1).LoadState(reader);
+            }
+
+            ((Ram)_oamRam).LoadState(reader);
+            _lcdc.LoadState(reader);
+            _r.LoadState(reader);
+            _bgPalette.LoadState(reader);
+            _oamPalette.LoadState(reader);
+            _lcdEnabled = reader.ReadBool();
+            _lcdEnabledDelay = reader.ReadInt32();
+            _ticksInLine = reader.ReadInt32();
+            _mode = (Mode)reader.ReadRange(3);
+            _oamSearchPhase.LoadState(reader);
+            _pixelTransferPhase.LoadState(reader, _oamSearchPhase.GetSprites());
+            _hBlankPhase.LoadState(reader);
+            _vBlankPhase.LoadState(reader);
+            reader.EnsureEnd();
+            switch (_mode)
+            {
+                case Mode.HBlank:
+                    _phase = _hBlankPhase;
+                    break;
+                case Mode.VBlank:
+                    _phase = _vBlankPhase;
+                    break;
+                case Mode.OamSearch:
+                    _phase = _oamSearchPhase;
+                    break;
+                default:
+                    _phase = _pixelTransferPhase;
+                    break;
+            }
+
+            _display.Enabled = _lcdEnabled;
+        }
+
         public Lcdc GetLcdc()
         {
             return _lcdc;

@@ -28,6 +28,29 @@ namespace CoreBoy.timer
             speedMode.SpeedChanged += UpdateTimaConfig;
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteUInt16(_div);
+            writer.WriteByte(_tac);
+            writer.WriteByte(_tma);
+            writer.WriteByte(_tima);
+            writer.WriteBool(_previousBit);
+            writer.WriteBool(_overflow);
+            writer.WriteInt32(_ticksSinceOverflow);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _div = reader.ReadUInt16();
+            _tac = reader.ReadByte();
+            _tma = reader.ReadByte();
+            _tima = reader.ReadByte();
+            _previousBit = reader.ReadBool();
+            _overflow = reader.ReadBool();
+            _ticksSinceOverflow = reader.ReadInt32();
+            UpdateTimaConfig();
+        }
+
         public void Tick()
         {
             var div = (_div + 1) & 0xffff;

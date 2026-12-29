@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using CoreBoy.memory.cart.battery;
 
 namespace CoreBoy.memory.cart.type
@@ -63,7 +64,8 @@ namespace CoreBoy.memory.cart.type
             {
                 // LOG.trace("Low 5 bits of ROM bank: {}", (value & 0b00011111));
                 var bank = _selectedRomBank & 0b01100000;
-                bank = bank | (value & 0b00011111);
+                var lowBank = value & 0b00011111;
+                bank = bank | (lowBank == 0 ? 1 : lowBank);
                 SelectRomBank(bank);
                 _cachedRomBankFor0X0000 = _cachedRomBankFor0X4000 = -1;
             }
@@ -212,10 +214,48 @@ namespace CoreBoy.memory.cart.type
             }
         }
 
+        internal void SaveSramState(state.StateWriter writer) => writer.WriteByteIntArray(_ram);
+
+        internal void LoadSramState(state.StateReader reader)
+        {
+            reader.ReadByteIntArrayInto(_ram, 0, _ram.Length);
+            reader.EnsureEnd();
+        }
+
+        internal void SaveBattery() => _battery.SaveRam(_ram);
+
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_selectedRomBank);
+            writer.WriteInt32(_selectedRamBank);
+            writer.WriteInt32(_memoryModel);
+            writer.WriteBool(_ramWriteEnabled);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            LoadStateContent(reader);
+            reader.EnsureEnd();
+        }
+
+        internal void LoadStateContent(state.StateReader reader)
+        {
+            _selectedRomBank = reader.ReadRange(0x7f);
+            if (_selectedRomBank % 0x20 == 0)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            _selectedRamBank = reader.ReadRange(Math.Max(3, _ramBanks - 1));
+            _memoryModel = reader.ReadRange(1);
+            _ramWriteEnabled = reader.ReadBool();
+            _cachedRomBankFor0X0000 = _cachedRomBankFor0X4000 = -1;
+        }
+
         private static bool IsMulticart(int[] rom)
         {
             var logoCount = 0;
-            for (var i = 0; i < rom.Length; i += 0x4000)
+            for (var i = 0; i + 0x134 <= rom.Length; i += 0x4000)
             {
                 var logoMatches = true;
                 for (var j = 0; j < NintendoLogo.Length; j++)

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using CoreBoy.memory.cart.battery;
 
 namespace CoreBoy.memory.cart.type
@@ -103,5 +104,40 @@ namespace CoreBoy.memory.cart.type
         }
 
         private int GetRamAddress(int address) => _selectedRamBank * 0x2000 + (address - 0xa000);
+
+        internal void SaveSramState(state.StateWriter writer) => writer.WriteByteIntArray(_ram);
+
+        internal void LoadSramState(state.StateReader reader)
+        {
+            reader.ReadByteIntArrayInto(_ram, 0, _ram.Length);
+            reader.EnsureEnd();
+        }
+
+        internal void SaveBattery() => _battery.SaveRam(_ram);
+
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_selectedRomBank);
+            writer.WriteInt32(_selectedRamBank);
+            writer.WriteBool(_ramWriteEnabled);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            LoadStateContent(reader);
+            reader.EnsureEnd();
+        }
+
+        internal void LoadStateContent(state.StateReader reader)
+        {
+            _selectedRomBank = reader.ReadRange(0x1ff);
+            if (_selectedRomBank == 0)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            _selectedRamBank = reader.ReadRange(Math.Max(_ramBanks - 1, 0));
+            _ramWriteEnabled = reader.ReadBool();
+        }
     }
 }

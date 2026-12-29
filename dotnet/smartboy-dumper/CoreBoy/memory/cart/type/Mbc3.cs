@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using CoreBoy.memory.cart.battery;
 using CoreBoy.memory.cart.rtc;
 
@@ -17,6 +18,12 @@ namespace CoreBoy.memory.cart.type
         private bool _clockLatched;
 
         public Mbc3(int[] cartridge, CartridgeType type, IBattery battery, int romBanks, int ramBanks)
+            : this(cartridge, type, battery, romBanks, ramBanks, Clock.SystemClock)
+        {
+        }
+
+        internal Mbc3(int[] cartridge, CartridgeType type, IBattery battery, int romBanks, int ramBanks,
+            IClock clock)
         {
             _cartridge = cartridge;
             _ram = new int[0x2000 * Math.Max(ramBanks, 1)];
@@ -25,12 +32,15 @@ namespace CoreBoy.memory.cart.type
                 _ram[i] = 0xff;
             }
 
-            _clock = new RealTimeClock(Clock.SystemClock);
+            _clock = new RealTimeClock(clock);
             _battery = battery;
 
-            var clockData = new long[12];
+            var clockData = new long[25];
             battery.LoadRamWithClock(_ram, clockData);
-            _clock.Deserialize(clockData);
+            if (_clock.TryDeserialize(clockData))
+            {
+                _clockLatched = _clock.IsLatched();
+            }
         }
 
 
@@ -58,7 +68,7 @@ namespace CoreBoy.memory.cart.type
             }
             else if (address >= 0x4000 && address < 0x6000)
             {
-                _selectedRamBank = value;
+                _selectedRamBank = value & 0xff;
             }
             else if (address >= 0x6000 && address < 0x8000)
             {
@@ -210,6 +220,49 @@ namespace CoreBoy.memory.cart.type
 
                     break;
             }
+        }
+
+        internal void SaveBattery() => _battery.SaveRamWithClock(_ram, _clock.Serialize());
+
+        internal void SaveSramState(state.StateWriter writer) => writer.WriteByteIntArray(_ram);
+
+        internal void LoadSramState(state.StateReader reader) => reader.ReadByteIntArrayInto(_ram, 0, _ram.Length);
+
+        internal void SaveRtcState(state.StateWriter writer) => _clock.SaveState(writer);
+
+        internal void LoadRtcState(state.StateReader reader)
+        {
+            _clock.LoadState(reader);
+            _clockLatched = _clock.IsLatched();
+        }
+
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_selectedRomBank);
+            writer.WriteInt32(_selectedRamBank);
+            writer.WriteBool(_ramWriteEnabled);
+            writer.WriteByte(_latchClockReg);
+            writer.WriteBool(_clockLatched);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            LoadStateContent(reader);
+            reader.EnsureEnd();
+        }
+
+        internal void LoadStateContent(state.StateReader reader)
+        {
+            _selectedRomBank = reader.ReadRange(0x7f);
+            if (_selectedRomBank == 0)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            _selectedRamBank = reader.ReadRange(0xff);
+            _ramWriteEnabled = reader.ReadBool();
+            _latchClockReg = reader.ReadByte();
+            _clockLatched = reader.ReadBool();
         }
     }
 }

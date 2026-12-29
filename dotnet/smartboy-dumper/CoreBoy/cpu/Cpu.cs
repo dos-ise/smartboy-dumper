@@ -77,6 +77,104 @@ namespace CoreBoy.cpu
             _cyclesPerInstruction = 4 / _speed;
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            Registers.SaveState(writer);
+            writer.WriteInt32((int)State);
+            writer.WriteInt32(_opcode1);
+            writer.WriteInt32(_opcode2);
+            writer.WriteIntArray(_operand);
+            writer.WriteInt32(_operandIndex);
+            writer.WriteInt32(_opIndex);
+            writer.WriteByte(_opContext);
+            writer.WriteInt32(_interruptFlag);
+            writer.WriteInt32(_interruptEnabled);
+            writer.WriteInt32(_requestedIrq?.Ordinal ?? -1);
+            writer.WriteInt32(_clockCycle);
+            writer.WriteBool(_haltBugMode);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            Registers.LoadState(reader);
+            State = (State)reader.ReadRange((int)State.HALTED);
+            _opcode1 = reader.ReadInt32();
+            _opcode2 = reader.ReadInt32();
+            reader.ReadIntArrayInto(_operand, 0, _operand.Length);
+            _operandIndex = reader.ReadInt32();
+            _opIndex = reader.ReadInt32();
+            _opContext = reader.ReadByte();
+            _interruptFlag = reader.ReadInt32();
+            _interruptEnabled = reader.ReadInt32();
+            var irqOrdinal = reader.ReadInt32();
+            if (irqOrdinal < -1 || irqOrdinal >= InterruptManager.InterruptType.All.Length)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            _requestedIrq = irqOrdinal < 0 ? null : InterruptManager.InterruptType.All[irqOrdinal];
+            _clockCycle = reader.ReadRange(Math.Max(0, _cyclesPerInstruction - 1));
+            _haltBugMode = reader.ReadBool();
+
+            CurrentOpcode = null;
+            _ops = null;
+            if (_opcode1 < 0 || _opcode1 > 0xff || _opcode2 < 0 || _opcode2 > 0xff ||
+                _operandIndex < 0 || _operandIndex > 2 || _clockCycle < 0 ||
+                _interruptFlag < 0 || _interruptFlag > 0xff ||
+                _interruptEnabled < 0 || _interruptEnabled > 0xff)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            if (State == State.OPCODE || State == State.HALTED || State == State.STOPPED)
+            {
+                if (_operandIndex != 0 || _opIndex != 0 || _requestedIrq != null)
+                {
+                    throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+                }
+            }
+            else if (State == State.EXT_OPCODE)
+            {
+                if (_opcode1 != 0xcb && _opcode1 != 0x10 || _operandIndex != 0 || _opIndex != 0)
+                {
+                    throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+                }
+
+                if (_opcode1 == 0xcb)
+                {
+                    CurrentOpcode = _opcodes.ExtCommands[_opcode2];
+                }
+                else
+                {
+                    CurrentOpcode = _opcodes.Commands[_opcode1];
+                }
+            }
+            else if (State == State.OPERAND || State == State.RUNNING)
+            {
+                CurrentOpcode = _opcode1 == 0xcb
+                    ? _opcodes.ExtCommands[_opcode2]
+                    : _opcodes.Commands[_opcode1];
+                if (CurrentOpcode == null)
+                {
+                    throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+                }
+
+                _ops = CurrentOpcode.Ops;
+                if (_operandIndex > CurrentOpcode.Length ||
+                    _opIndex < 0 || _opIndex > _ops.Count ||
+                    State == State.OPERAND && _opIndex != 0)
+                {
+                    throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+                }
+            }
+            else if (_requestedIrq == null && State is State.IRQ_JUMP or State.IRQ_PUSH_1 or State.IRQ_PUSH_2)
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
+
+            reader.EnsureEnd();
+        }
+
         public void Tick()
         {
             _clockCycle++;

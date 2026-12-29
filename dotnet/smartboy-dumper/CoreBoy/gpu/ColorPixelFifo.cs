@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace CoreBoy.gpu
 {
     public class ColorPixelFifo : IPixelFifo
@@ -16,6 +18,24 @@ namespace CoreBoy.gpu
             _display = display;
             _bgPalette = bgPalette;
             _oamPalette = oamPalette;
+        }
+
+        public void SaveState(state.StateWriter writer)
+        {
+            _pixels.SaveState(writer);
+            _palettes.SaveState(writer);
+            _priorities.SaveState(writer);
+        }
+
+        public void LoadState(state.StateReader reader)
+        {
+            _pixels.LoadState(reader);
+            _palettes.LoadState(reader);
+            _priorities.LoadState(reader);
+            if (_pixels.Size() != _palettes.Size() || _pixels.Size() != _priorities.Size())
+            {
+                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+            }
         }
 
         public int GetLength() => _pixels.Size();

@@ -29,6 +29,25 @@ namespace CoreBoy.memory
             _transferTicks = 648 / _speedMode.GetSpeedMode();
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteBool(_transferInProgress);
+            writer.WriteBool(_restarted);
+            writer.WriteUInt16(_from);
+            writer.WriteInt32(_ticks);
+            writer.WriteByte(_regValue);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _transferInProgress = reader.ReadBool();
+            _restarted = reader.ReadBool();
+            _from = reader.ReadUInt16();
+            _ticks = reader.ReadInt32();
+            _regValue = reader.ReadByte();
+            UpdateTransferTicks();
+        }
+
         public bool Accepts(int address)
         {
             return address == 0xff46;

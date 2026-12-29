@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="SmartBoyDumperMAUI.SaveStateView">
+    <ContentView.Resources>
+        <Style x:Key="SlotCardStyle" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="White" />
+            <Setter Property="Stroke" Value="#EEF0F5" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="HeightRequest" Value="68" />
+        </Style>
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#3A6FF7" />
+            <Setter Property="TextColor" Value="White" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="HeightRequest" Value="48" />
+            <Setter Property="Padding" Value="8,0" />
+        </Style>
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="#3A6FF7" />
+            <Setter Property="BorderColor" Value="#3A6FF7" />
+            <Setter Property="BorderWidth" Value="1.5" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="HeightRequest" Value="48" />
+            <Setter Property="Padding" Value="8,0" />
+        </Style>
+    </ContentView.Resources>
+
+    <!-- The adapter covers the lower half. This is deliberately a top sheet,
+         not a bottom sheet and not a ScrollView. -->
+    <Grid x:Name="Overlay" IsVisible="False">
+        <Border BackgroundColor="#73000000">
+            <Border.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnOverlayTapped" />
+            </Border.GestureRecognizers>
+        </Border>
+        <Border x:Name="Sheet" VerticalOptions="Start" BackgroundColor="White"
+                Stroke="Transparent" StrokeShape="RoundRectangle 0,0,24,24" Padding="16,10,16,14">
+            <Border.Shadow>
+                <Shadow Brush="Black" Opacity="0.22" Radius="24" Offset="0,8" />
+            </Border.Shadow>
+            <Border.GestureRecognizers>
+                <TapGestureRecognizer />
+            </Border.GestureRecognizers>
+            <VerticalStackLayout x:Name="SheetContent" Spacing="8">
+                <BoxView WidthRequest="38" HeightRequest="4" CornerRadius="2" Color="#D8DCE6"
+                         HorizontalOptions="Center" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Spacing="1">
+                        <Label x:Name="SheetTitle" Text="Save States" FontSize="17" FontAttributes="Bold"
+                               TextColor="#1A1D29" />
+                        <Label x:Name="SheetSubtitle" Text="Paused" FontSize="11"
+                               TextColor="#6B7080" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                    <Grid Grid.Column="1" WidthRequest="44" HeightRequest="44">
+                        <Border WidthRequest="28" HeightRequest="28" StrokeShape="RoundRectangle 14"
+                                BackgroundColor="#EEF1F8" Stroke="Transparent"
+                                HorizontalOptions="Center" VerticalOptions="Center" />
+                        <Button x:Name="CloseButton" Text="✕" FontSize="13" WidthRequest="44"
+                                HeightRequest="44" CornerRadius="22" Padding="0"
+                                BackgroundColor="Transparent" TextColor="#555555"
+                                SemanticProperties.Description="Close save states"
+                                Clicked="OnCloseClicked" />
+                    </Grid>
+                </Grid>
+
+                <Border x:Name="ErrorCard" IsVisible="False" BackgroundColor="#FDEEEE"
+                        Stroke="Transparent" StrokeShape="RoundRectangle 12" Padding="8,7">
+                    <Label x:Name="ErrorLabel" TextColor="#E5484D" FontSize="11"
+                           LineBreakMode="WordWrap" />
+                </Border>
+
+                <VerticalStackLayout x:Name="SlotsView" Spacing="8">
+                    <Grid x:Name="SlotsGrid" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                          ColumnSpacing="8" RowSpacing="8">
+                        <Border x:Name="Slot1" Style="{StaticResource SlotCardStyle}">
+                            <Grid>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <Border x:Name="Slot1ThumbnailFrame" WidthRequest="56" HeightRequest="50"
+                                            Stroke="Transparent" StrokeShape="RoundRectangle 8" BackgroundColor="#EEF1F8">
+                                        <Grid>
+                                            <Image x:Name="Slot1Thumbnail" WidthRequest="56" HeightRequest="50"
+                                                   Aspect="AspectFill" IsVisible="False" />
+                                            <Label x:Name="Slot1Placeholder" Text="💾" FontSize="18"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                                        <Label x:Name="Slot1Title" Text="Slot 1" FontSize="13" FontAttributes="Bold"
+                                               TextColor="#1A1D29" LineBreakMode="TailTruncation" />
+                                        <Label x:Name="Slot1Status" FontSize="10.5" TextColor="#6B7080"
+                                               LineBreakMode="TailTruncation" />
+                                        <Label x:Name="Slot1Playtime" FontSize="10.5" TextColor="#6B7080"
+                                               LineBreakMode="TailTruncation" IsVisible="False" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                                <Border x:Name="Slot1Check" WidthRequest="16" HeightRequest="16"
+                                        StrokeShape="RoundRectangle 8" BackgroundColor="#3A6FF7"
+                                        Stroke="Transparent" HorizontalOptions="End" VerticalOptions="Start"
+                                        Margin="0,2,2,0" IsVisible="False">
+                                    <Label Text="✓" FontSize="10" TextColor="White"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Border x:Name="Slot2" Grid.Column="1" Style="{StaticResource SlotCardStyle}">
+                            <Grid>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <Border x:Name="Slot2ThumbnailFrame" WidthRequest="56" HeightRequest="50"
+                                            Stroke="Transparent" StrokeShape="RoundRectangle 8" BackgroundColor="#EEF1F8">
+                                        <Grid>
+                                            <Image x:Name="Slot2Thumbnail" WidthRequest="56" HeightRequest="50"
+                                                   Aspect="AspectFill" IsVisible="False" />
+                                            <Label x:Name="Slot2Placeholder" Text="💾" FontSize="18"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                                        <Label x:Name="Slot2Title" Text="Slot 2" FontSize="13" FontAttributes="Bold"
+                                               TextColor="#1A1D29" LineBreakMode="TailTruncation" />
+                                        <Label x:Name="Slot2Status" FontSize="10.5" TextColor="#6B7080"
+                                               LineBreakMode="TailTruncation" />
+                                        <Label x:Name="Slot2Playtime" FontSize="10.5" TextColor="#6B7080"
+                                               LineBreakMode="TailTruncation" IsVisible="False" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                                <Border x:Name="Slot2Check" WidthRequest="16" HeightRequest="16"
+                                        StrokeShape="RoundRectangle 8" BackgroundColor="#3A6FF7"
+                                        Stroke="Transparent" HorizontalOptions="End" VerticalOptions="Start"
+                                        Margin="0,2,2,0" IsVisible="False">
+                                    <Label Text="✓" FontSize="10" TextColor="White"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Border x:Name="Slot3" Grid.Row="1" Style="{StaticResource SlotCardStyle}">
+                            <Grid>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <Border x:Name="Slot3ThumbnailFrame" WidthRequest="56" HeightRequest="50"
+                                            Stroke="Transparent" StrokeShape="RoundRectangle 8" BackgroundColor="#EEF1F8">
+                                        <Grid>
+                                            <Image x:Name="Slot3Thumbnail" WidthRequest="56" HeightRequest="50"
+                                                   Aspect="AspectFill" IsVisible="False" />
+                                            <Label x:Name="Slot3Placeholder" Text="💾" FontSize="18"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                                        <Label x:Name="Slot3Title" Text="Slot 3" FontSize="13" FontAttributes="Bold"
+                                               TextColor="#1A1D29" LineBreakMode="TailTruncation" />
+                                        <Label x:Name="Slot3Status" FontSize="10.5" TextColor="#6B7080"
+                                               LineBreakMode="TailTruncation" />
+                                        <Label x:Name="Slot3Playtime" FontSize="10.5" TextColor="#6B7080"
+                                               LineBreakMode="TailTruncation" IsVisible="False" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                                <Border x:Name="Slot3Check" WidthRequest="16" HeightRequest="16"
+                                        StrokeShape="RoundRectangle 8" BackgroundColor="#3A6FF7"
+                                        Stroke="Transparent" HorizontalOptions="End" VerticalOptions="Start"
+                                        Margin="0,2,2,0" IsVisible="False">
+                                    <Label Text="✓" FontSize="10" TextColor="White"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Border x:Name="Slot4" Grid.Row="1" Grid.Column="1" Style="{StaticResource SlotCardStyle}">
+                            <Grid>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <Border x:Name="Slot4ThumbnailFrame" WidthRequest="56" HeightRequest="50"
+                                            Stroke="Transparent" StrokeShape="RoundRectangle 8" BackgroundColor="#EEF1F8">
+                                        <Grid>
+                                            <Image x:Name="Slot4Thumbnail" WidthRequest="56" HeightRequest="50"
+                                                   Aspect="AspectFill" IsVisible="False" />
+                                            <Label x:Name="Slot4Placeholder" Text="💾" FontSize="18"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                                        <Label x:Name="Slot4Title" Text="Slot 4" FontSize="13" FontAttributes="Bold"
+                                               TextColor="#1A1D29" LineBreakMode="TailTruncation" />
+                                        <Label x:Name="Slot4Status" FontSize="10.5" TextColor="#6B7080"
+                                               LineBreakMode="TailTruncation" />
+                                        <Label x:Name="Slot4Playtime" FontSize="10.5" TextColor="#6B7080"
+                                               LineBreakMode="TailTruncation" IsVisible="False" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                                <Border x:Name="Slot4Check" WidthRequest="16" HeightRequest="16"
+                                        StrokeShape="RoundRectangle 8" BackgroundColor="#3A6FF7"
+                                        Stroke="Transparent" HorizontalOptions="End" VerticalOptions="Start"
+                                        Margin="0,2,2,0" IsVisible="False">
+                                    <Label Text="✓" FontSize="10" TextColor="White"
+                                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <Grid x:Name="SlotFooter" ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button x:Name="SaveButton" Text="Save to Slot 1" Style="{StaticResource PrimaryButtonStyle}"
+                                Grid.ColumnSpan="2" Clicked="OnSaveClicked" />
+                        <Button x:Name="LoadButton" Text="Load" Style="{StaticResource PrimaryButtonStyle}"
+                                IsVisible="False" Clicked="OnLoadClicked" />
+                        <Button x:Name="OverwriteButton" Text="Overwrite" Style="{StaticResource SecondaryButtonStyle}"
+                                Grid.Column="1" IsVisible="False" Clicked="OnOverwriteClicked" />
+                    </Grid>
+                    <Border x:Name="BusyFooter" IsVisible="False" BackgroundColor="#3A6FF7"
+                            Stroke="Transparent" StrokeShape="RoundRectangle 14" HeightRequest="48">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Padding="12,0">
+                            <ActivityIndicator x:Name="BusySpinner" IsRunning="False" Color="White"
+                                               WidthRequest="20" HeightRequest="20" />
+                            <Label x:Name="BusyLabel" Grid.Column="1" Text="Loading…" TextColor="White"
+                                   FontAttributes="Bold" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="ConfirmView" Spacing="8" IsVisible="False">
+                    <Border x:Name="ConfirmSlotCard" Style="{StaticResource SlotCardStyle}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <Border x:Name="ConfirmThumbnailFrame" WidthRequest="56" HeightRequest="50"
+                                    Stroke="Transparent" StrokeShape="RoundRectangle 8" BackgroundColor="#EEF1F8">
+                                <Grid>
+                                    <Image x:Name="ConfirmThumbnail" WidthRequest="56" HeightRequest="50"
+                                           Aspect="AspectFill" IsVisible="False" />
+                                    <Label x:Name="ConfirmPlaceholder" Text="💾" FontSize="18"
+                                           HorizontalOptions="Center" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                                <Label x:Name="ConfirmSlotTitle" FontSize="13" FontAttributes="Bold"
+                                       TextColor="#1A1D29" />
+                                <Label x:Name="ConfirmSlotStatus" FontSize="10.5" TextColor="#6B7080"
+                                       LineBreakMode="TailTruncation" />
+                                <Label x:Name="ConfirmSlotPlaytime" FontSize="10.5" TextColor="#6B7080"
+                                       LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button x:Name="ConfirmButton" Text="Load" Style="{StaticResource PrimaryButtonStyle}"
+                                Clicked="OnConfirmClicked" />
+                        <Button x:Name="CancelConfirmButton" Grid.Column="1" Text="Cancel"
+                                Style="{StaticResource SecondaryButtonStyle}" Clicked="OnCancelConfirmClicked" />
+                    </Grid>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentView>

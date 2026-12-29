@@ -89,6 +89,49 @@ namespace CoreBoy.gpu.phase
             return _i < 40;
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteInt32(_spritePosIndex);
+            writer.WriteBool(_state == State.ReadingX);
+            writer.WriteInt32(_spriteY);
+            writer.WriteInt32(_spriteX);
+            writer.WriteInt32(_i);
+            foreach (var sprite in _sprites)
+            {
+                writer.WriteInt32(sprite.GetX());
+                writer.WriteInt32(sprite.GetY());
+                writer.WriteInt32(sprite.GetAddress());
+                writer.WriteBool(sprite.Consumed);
+            }
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _spritePosIndex = reader.ReadRange(_sprites.Length);
+            _state = reader.ReadBool() ? State.ReadingX : State.ReadingY;
+            _spriteY = reader.ReadRange(255);
+            _spriteX = reader.ReadRange(255);
+            _i = reader.ReadRange(39);
+            for (var index = 0; index < _sprites.Length; index++)
+            {
+                var sprite = _sprites[index];
+                var x = reader.ReadRange(255);
+                var y = reader.ReadRange(255);
+                var address = reader.ReadRange(0xfe9f);
+                var consumed = reader.ReadBool();
+                if (address != 0 && (address < 0xfe00 || address > 0xfe9c || (address - 0xfe00) % 4 != 0) ||
+                    index < _spritePosIndex && address == 0)
+                {
+                    throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
+                }
+
+                sprite.Set(x, y, address);
+
+                sprite.Consumed = consumed;
+            }
+
+        }
+
         public SpritePosition[] GetSprites()
         {
             return _sprites;

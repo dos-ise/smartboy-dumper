@@ -44,6 +44,12 @@ namespace CoreBoy.memory
             return index;
         }
 
+        internal int[] Values => _values;
+
+        internal void SaveState(state.StateWriter writer) => writer.WriteIntArray(_values);
+
+        internal void LoadState(state.StateReader reader) => reader.ReadIntArrayInto(_values, 0, _values.Length);
+
         public int Get(IRegister reg) => _values[IndexOf(reg)];
 
         public void Put(IRegister reg, int value) => _values[IndexOf(reg)] = value;

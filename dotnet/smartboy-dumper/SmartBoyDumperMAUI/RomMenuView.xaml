@@ -106,6 +106,26 @@
                     </Grid>
                 </Border>
 
+                <Border x:Name="SaveStatesMenuCard" Style="{StaticResource MenuOptionCardStyle}" IsVisible="False">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnSaveStatesMenuTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 11"
+                                Stroke="Transparent" BackgroundColor="#EEF1F8">
+                            <Label Text="💾" FontSize="19" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="Save States" FontSize="13.5" FontAttributes="Bold"
+                                   TextColor="{StaticResource TextPrimary}" />
+                            <Label Text="Save or load a snapshot" FontSize="10.5"
+                                   TextColor="{StaticResource TextSecondary}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="›" FontSize="16" TextColor="#B6BCCB"
+                               VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
                 <Button x:Name="RomMenuCancelButton" Text="Cancel"
                         FontSize="12" FontAttributes="Bold"
                         BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"

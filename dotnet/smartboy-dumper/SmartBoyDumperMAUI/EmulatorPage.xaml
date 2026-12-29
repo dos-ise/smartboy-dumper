@@ -78,6 +78,10 @@
                      Grid.Row="0" Grid.RowSpan="2"
                      ZIndex="20" />
 
+        <local:SaveStateView x:Name="SaveStateSheet"
+                         Grid.Row="0" Grid.RowSpan="2"
+                         ZIndex="40" />
+
         <!-- On-Screen-Steuerung als Fallback, falls die physischen
              SmartBoy-Tasten nicht funktionieren. -->
         <VerticalStackLayout Grid.Row="1" Spacing="14" Padding="16,8,16,12">

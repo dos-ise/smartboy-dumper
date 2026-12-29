@@ -7,6 +7,18 @@ namespace CoreBoy.memory
         private readonly int[] _ram = new int[7 * 0x1000];
         private int _svbk;
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteByte(_svbk);
+            writer.WriteByteIntArray(_ram);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _svbk = reader.ReadByte();
+            reader.ReadByteIntArrayInto(_ram, 0, _ram.Length);
+        }
+
         public bool Accepts(int address) => address == 0xff70 || (address >= 0xd000 && address < 0xe000);
 
         public void SetByte(int address, int value)

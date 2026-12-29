@@ -31,5 +31,14 @@ namespace CoreBoy.memory.cart.type
 
             return 0;
         }
+
+        internal void SaveState(state.StateWriter writer)
+        {
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            reader.EnsureEnd();
+        }
     }
 }

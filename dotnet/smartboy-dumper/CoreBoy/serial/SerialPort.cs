@@ -30,6 +30,23 @@ namespace CoreBoy.serial
             _transferTicks = Gameboy.TicksPerSec / 8192 / _speedMode.GetSpeedMode();
         }
 
+        internal void SaveState(state.StateWriter writer)
+        {
+            writer.WriteByte(_sb);
+            writer.WriteByte(_sc);
+            writer.WriteBool(_transferInProgress);
+            writer.WriteInt32(_divider);
+        }
+
+        internal void LoadState(state.StateReader reader)
+        {
+            _sb = reader.ReadByte();
+            _sc = reader.ReadByte();
+            _transferInProgress = reader.ReadBool();
+            _divider = reader.ReadInt32();
+            UpdateTransferTicks();
+        }
+
         public void Tick()
         {
             if (!_transferInProgress)

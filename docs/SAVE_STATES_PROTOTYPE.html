@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Save States – UI-Prototyp</title>
+<style>
+  :root {
+    --primary: #3A6FF7;
+    --text-primary: #1A1D29;
+    --text-secondary: #6B7080;
+    --card-bg: #FFFFFF;
+    --card-stroke: #EEF0F5;
+    --icon-bg: #EEF1F8;
+    --selected-bg: #F5F8FF;
+    --danger: #E5484D;
+    --danger-bg: #FDEEEE;
+    --case: #C0C0C0;
+    --bezel: #505050;
+    --bezel-shadow: #3A3A3A;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #E9EBF1;
+    color: var(--text-primary);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; }
+  button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  [hidden] { display: none !important; }
+
+  /* Prototype controls (not part of the app UI) */
+  .proto-header {
+    padding: 10px 12px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .proto-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .proto-title span {
+    font-weight: 400;
+    color: var(--text-secondary);
+    margin-left: 6px;
+  }
+  .proto-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #fff;
+    border: 1px solid #DDE1EA;
+    border-radius: 999px;
+    padding: 4px 9px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .chip input { margin: 0; accent-color: var(--primary); }
+  .select-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #fff;
+    border: 1px solid #DDE1EA;
+    border-radius: 999px;
+    padding: 2px 4px 2px 9px;
+  }
+  .select-wrap select {
+    font: inherit;
+    font-size: 11px;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    padding: 2px 4px;
+    max-width: 200px;
+  }
+  .chip-btn {
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    background: #fff;
+    color: var(--primary);
+    border: 1px solid #DDE1EA;
+    border-radius: 999px;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  .chip-btn:hover { background: var(--selected-bg); }
+
+  #stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 2px 8px 8px;
+    overflow: hidden;
+  }
+  #deviceWrap { position: relative; flex: none; }
+  #device {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 410px;
+    height: 820px;
+    transform-origin: top left;
+    background: #17181C;
+    border-radius: 52px;
+    padding: 10px;
+    box-shadow: 0 18px 40px rgba(20, 24, 40, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+  .screen {
+    position: relative;
+    width: 390px;
+    height: 800px;
+    border-radius: 42px;
+    overflow: hidden;
+    background: var(--case);
+  }
+
+  /* EmulatorPage – mirrors GameboyDrawable / EmulatorPage.xaml */
+  .emulator { position: absolute; inset: 0; background: var(--case); overflow: hidden; }
+  .upper-half { position: absolute; top: 0; left: 0; right: 0; height: 50%; background: var(--case); }
+  .bezel {
+    position: absolute;
+    inset: 8px;
+    border-radius: 14px;
+    background: var(--bezel);
+    box-shadow: 3px 3px 0 0 var(--bezel-shadow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .bezel::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 2px solid var(--bezel-shadow);
+    border-radius: 12px;
+    pointer-events: none;
+  }
+  #gameCanvas {
+    width: 334px;
+    height: 300.6px;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .status-label {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 11px;
+    color: #F2F2F2;
+    z-index: 2;
+  }
+
+  /* On-screen controls fallback in the lower half (decorative) */
+  .controls {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 8px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    pointer-events: none;
+  }
+  .controls-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+    align-items: center;
+  }
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 64px);
+    grid-auto-rows: 56px;
+    gap: 4px;
+    justify-content: center;
+  }
+  .pad-btn {
+    width: 64px;
+    height: 56px;
+    border-radius: 10px;
+    border: none;
+    background: #444444;
+    color: #F2F2F2;
+    font-size: 22px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ab-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .ab-row { display: flex; gap: 12px; }
+  .action-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    background: #B83858;
+    color: #FFFFFF;
+    font-size: 18px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ab-label { font-size: 11px; color: #555555; }
+  .sys-row { display: flex; gap: 12px; justify-content: center; }
+  .sys-btn {
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: none;
+    background: #555555;
+    color: #F2F2F2;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Adapter mask: lower half is physically covered by the SmartBoy */
+  .adapter-mask {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    background: rgba(18, 20, 28, 0.62);
+    border-top: 2px dashed rgba(255, 255, 255, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 28px 80px;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+  .adapter-mask.off { opacity: 0; }
+  .adapter-mask span {
+    font-size: 11px;
+    color: #FFFFFF;
+    text-align: center;
+    line-height: 1.4;
+    background: rgba(0, 0, 0, 0.35);
+    padding: 6px 10px;
+    border-radius: 10px;
+  }
+
+  /* Center button (existing EmulatorPage style) */
+  .center-btn {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #555561;
+    color: #F2EFEA;
+    border: 2px solid #BDBAB5;
+    font-size: 22px;
+    line-height: 1;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    cursor: pointer;
+    transition: border-color 0.12s ease;
+  }
+  .center-btn.open { border-color: var(--primary); border-width: 3px; }
+  .center-btn:active { transform: translateX(-50%) scale(0.96); }
+
+  /* Top sheets – same pattern as RomMenuView */
+  .sheet-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.451);
+    display: flex;
+    align-items: flex-start;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s cubic-bezier(0.32, 0, 0.67, 0), visibility 0s linear 0.15s;
+  }
+  .sheet-overlay.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 0.18s cubic-bezier(0.33, 1, 0.68, 1), visibility 0s linear 0s;
+  }
+  .sheet {
+    width: 100%;
+    background: var(--card-bg);
+    border-radius: 0 0 24px 24px;
+    padding: 10px 16px 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    transform: translateY(-24px);
+    transition: transform 0.15s cubic-bezier(0.32, 0, 0.67, 0);
+  }
+  .sheet-overlay.open .sheet {
+    transform: translateY(0);
+    transition: transform 0.18s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  .grab {
+    width: 38px;
+    height: 4px;
+    border-radius: 2px;
+    background: #D8DCE6;
+    margin: 0 auto 2px;
+    flex: none;
+  }
+  .sheet-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .header-text { min-width: 0; }
+  .sheet-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.25;
+  }
+  .sheet-subtitle {
+    font-size: 11px;
+    color: var(--text-secondary);
+    line-height: 1.35;
+    margin-top: 1px;
+  }
+  .close-btn {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    border: none;
+    background: var(--icon-bg);
+    color: #555555;
+    font-size: 13px;
+    line-height: 1;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    cursor: pointer;
+  }
+  .close-btn::after { content: ""; position: absolute; inset: -8px; }
+  .close-btn:disabled { opacity: 0.5; cursor: default; }
+
+  .error-card {
+    background: var(--danger-bg);
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--danger);
+  }
+  .rom-error { border-radius: 10px; padding: 7px 8px; }
+
+  /* RomMenuView cards */
+  .menu-list { display: flex; flex-direction: column; gap: 9px; }
+  .menu-card {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--card-bg);
+    border: 1.5px solid var(--card-stroke);
+    border-radius: 14px;
+    padding: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .menu-card:active { background: #FAFBFE; }
+  .menu-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: var(--icon-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    flex: none;
+  }
+  .menu-text { flex: 1; min-width: 0; }
+  .menu-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+  }
+  .menu-subtitle {
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    line-height: 1.3;
+    margin-top: 2px;
+  }
+  .menu-chevron { font-size: 16px; color: #B6BCCB; flex: none; }
+  .rom-cancel {
+    position: relative;
+    height: 30px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 0;
+    cursor: pointer;
+  }
+  .rom-cancel::after { content: ""; position: absolute; inset: -7px 0; }
+
+  /* SaveStateView */
+  .slot-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .slot-card {
+    position: relative;
+    width: 100%;
+    min-height: 66px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card-bg);
+    border: 1.5px solid var(--card-stroke);
+    border-radius: 14px;
+    padding: 8px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .slot-card.selected {
+    border: 2px solid var(--primary);
+    background: var(--selected-bg);
+  }
+  .slot-card:disabled { cursor: default; }
+  .slot-grid.busy .slot-card { opacity: 0.6; }
+  .slot-thumb {
+    width: 56px;
+    height: 50px;
+    border-radius: 8px;
+    background: var(--icon-bg);
+    overflow: hidden;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+  .slot-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    image-rendering: pixelated;
+    display: block;
+  }
+  .slot-info { min-width: 0; }
+  .slot-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+  }
+  .slot-status {
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    line-height: 1.35;
+    margin-top: 2px;
+  }
+  .slot-check {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #FFFFFF;
+    font-size: 10px;
+    line-height: 1;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .slot-card.selected .slot-check { display: flex; }
+
+  .footer { display: flex; gap: 8px; }
+  .btn {
+    flex: 1;
+    height: 50px;
+    border-radius: 14px;
+    border: none;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .btn:disabled { opacity: 0.6; cursor: default; }
+  .btn-primary { background: var(--primary); color: #FFFFFF; }
+  .btn-secondary {
+    background: transparent;
+    color: var(--primary);
+    border: 1.5px solid var(--primary);
+  }
+  .btn-destructive { background: var(--danger); color: #FFFFFF; }
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #FFFFFF;
+    animation: spin 0.7s linear infinite;
+    flex: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .mini-slot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card-bg);
+    border: 1.5px solid var(--card-stroke);
+    border-radius: 14px;
+    padding: 8px;
+  }
+</style>
+</head>
+<body>
+  <header class="proto-header">
+    <div class="proto-title">Save States – UI-Prototyp <span>baut auf EmulatorPage + RomMenuView auf</span></div>
+    <div class="proto-controls">
+      <label class="chip"><input type="checkbox" id="maskToggle" checked> Adapter-Maske</label>
+      <label class="select-wrap">Fehler:
+        <select id="errorSelect" aria-label="Fehler für die nächste Aktion simulieren">
+          <option value="none">Keiner</option>
+          <option value="save_storage">Speichern: Not enough storage</option>
+          <option value="load_rom">Laden: Different ROM</option>
+          <option value="load_damaged">Laden: File is damaged</option>
+          <option value="load_version">Laden: Unsupported version</option>
+        </select>
+      </label>
+      <button type="button" class="chip-btn" id="resetBtn">Zurücksetzen</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <div id="deviceWrap">
+      <div id="device">
+        <div class="screen">
+          <div class="emulator">
+            <!-- Upper visible half: bezel + game screen + status -->
+            <div class="upper-half">
+              <div class="bezel">
+                <canvas id="gameCanvas" width="160" height="144" aria-label="Game screen preview"></canvas>
+              </div>
+              <div class="status-label" id="statusLabel">Running</div>
+            </div>
+
+            <!-- Lower half fallback controls (decorative, covered by adapter) -->
+            <div class="controls" aria-hidden="true">
+              <div class="controls-row">
+                <div class="dpad">
+                  <span></span><span class="pad-btn">▲</span><span></span>
+                  <span class="pad-btn">◀</span><span></span><span class="pad-btn">▶</span>
+                  <span></span><span class="pad-btn">▼</span><span></span>
+                </div>
+                <div class="ab-col">
+                  <div class="ab-row">
+                    <span class="action-btn">B</span>
+                    <span class="action-btn">A</span>
+                  </div>
+                  <div class="ab-label">A / B</div>
+                </div>
+              </div>
+              <div class="sys-row">
+                <span class="sys-btn">Select</span>
+                <span class="sys-btn">Start</span>
+              </div>
+            </div>
+
+            <div class="adapter-mask" id="adapterMask">
+              <span>SmartBoy-Adapter verdeckt die untere Bildschirmhälfte</span>
+            </div>
+
+            <!-- Existing center button -->
+            <button type="button" class="center-btn" id="centerBtn" aria-label="Open ROM menu">●</button>
+
+            <!-- RomMenuView top sheet -->
+            <div class="sheet-overlay" id="romOverlay" aria-hidden="true">
+              <div class="sheet" id="romSheet" role="dialog" aria-modal="true" aria-label="Start ROM">
+                <div class="grab"></div>
+                <div class="sheet-header">
+                  <div class="header-text">
+                    <div class="sheet-title">Start ROM</div>
+                    <div class="sheet-subtitle">What would you like to do?</div>
+                  </div>
+                  <button type="button" class="close-btn" id="romClose" aria-label="Close ROM menu">✕</button>
+                </div>
+                <div class="error-card rom-error" id="romErrorCard" hidden><span id="romErrorLabel"></span></div>
+                <div class="menu-list">
+                  <button type="button" class="menu-card" id="chooseRomBtn">
+                    <span class="menu-icon">📂</span>
+                    <span class="menu-text">
+                      <span class="menu-title">Choose ROM</span>
+                      <span class="menu-subtitle">Load your own .gb or .gbc file from this device</span>
+                    </span>
+                    <span class="menu-chevron">›</span>
+                  </button>
+                  <button type="button" class="menu-card" id="testRomBtn">
+                    <span class="menu-icon">🎮</span>
+                    <span class="menu-text">
+                      <span class="menu-title">Start Test ROM</span>
+                      <span class="menu-subtitle">Open better-button-test.gb in the emulator</span>
+                    </span>
+                    <span class="menu-chevron">›</span>
+                  </button>
+                  <button type="button" class="menu-card" id="saveStatesBtn">
+                    <span class="menu-icon">💾</span>
+                    <span class="menu-text">
+                      <span class="menu-title">Save States</span>
+                      <span class="menu-subtitle">Save or load a snapshot</span>
+                    </span>
+                    <span class="menu-chevron">›</span>
+                  </button>
+                </div>
+                <button type="button" class="rom-cancel" id="romCancel">Cancel</button>
+              </div>
+            </div>
+
+            <!-- SaveStateView top sheet -->
+            <div class="sheet-overlay" id="saveOverlay" aria-hidden="true">
+              <div class="sheet" id="saveSheet" role="dialog" aria-modal="true" aria-label="Save States">
+                <div class="grab"></div>
+                <div class="sheet-header">
+                  <div class="header-text">
+                    <div class="sheet-title" id="saveTitle">Save States</div>
+                    <div class="sheet-subtitle" id="saveSubtitle">Paused · Pokémon Crystal</div>
+                  </div>
+                  <button type="button" class="close-btn" id="saveClose" aria-label="Close save states">✕</button>
+                </div>
+                <div class="error-card" id="saveErrorCard" hidden><span id="saveErrorLabel"></span></div>
+
+                <div id="slotsView">
+                  <div class="slot-grid" id="slotGrid"></div>
+                  <div class="footer" id="slotFooter" style="margin-top: 9px;"></div>
+                </div>
+
+                <div id="confirmView" hidden style="display: flex; flex-direction: column; gap: 9px;">
+                  <div class="mini-slot" id="miniSlot"></div>
+                  <div class="footer">
+                    <button type="button" class="btn btn-primary" id="confirmBtn"></button>
+                    <button type="button" class="btn btn-secondary" id="cancelConfirmBtn">Cancel</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+
+  const PAL = ['#e6f8da', '#99c886', '#437969', '#051f2a'];
+
+  const ERROR_OPTIONS = {
+    none: null,
+    save_storage: { kind: 'save', message: "Couldn't save state. Not enough storage." },
+    load_rom: { kind: 'load', message: "Couldn't load state. This snapshot belongs to a different ROM." },
+    load_damaged: { kind: 'load', message: "Couldn't load state. The file is damaged." },
+    load_version: { kind: 'load', message: "Couldn't load state. Unsupported save state version." }
+  };
+
+  const state = {
+    romKey: 'crystal',
+    played: 7500,
+    playedAccum: 0,
+    animT: 0,
+    roms: {},
+    romMenuOpen: false,
+    saveOpen: false,
+    saveView: 'slots',
+    confirmKind: null,
+    selectedSlot: 0,
+    busy: null,
+    error: null,
+    pendingError: 'none'
+  };
+
+  const gameCanvas = $('gameCanvas');
+  const gameCtx = gameCanvas.getContext('2d');
+
+  function createRoms() {
+    return {
+      crystal: { title: 'Pokémon Crystal', seed: 0, slots: [null, null, null, null] },
+      test: { title: 'better-button-test.gb', seed: 1, slots: [null, null, null, null] }
+    };
+  }
+
+  function formatPlayed(seconds) {
+    const totalMinutes = Math.floor(seconds / 60);
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    return h + 'h ' + String(m).padStart(2, '0') + 'm played';
+  }
+
+  function formatTime(date) {
+    return String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+  }
+
+  function drawScene(ctx, seed, t) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = PAL[0];
+    ctx.fillRect(0, 0, 160, 144);
+
+    if (seed === 1) {
+      // better-button-test.gb mock screen
+      ctx.fillStyle = PAL[2];
+      ctx.fillRect(0, 0, 160, 20);
+      ctx.fillStyle = PAL[0];
+      ctx.fillRect(8, 7, 70, 6);
+      const active = Math.floor(t * 1.6) % 4;
+      const btns = [
+        { x: 16, y: 34, w: 52, h: 38, label: 'A' },
+        { x: 92, y: 34, w: 52, h: 38, label: 'B' },
+        { x: 28, y: 88, w: 46, h: 22, label: 'SELECT' },
+        { x: 86, y: 88, w: 46, h: 22, label: 'START' }
+      ];
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      btns.forEach((b, i) => {
+        const on = i === active;
+        ctx.fillStyle = on ? PAL[3] : PAL[1];
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = on ? PAL[0] : PAL[2];
+        ctx.fillRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6);
+        ctx.fillStyle = on ? PAL[0] : PAL[3];
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+      });
+      ctx.fillStyle = PAL[1];
+      ctx.fillRect(0, 126, 160, 18);
+      ctx.fillStyle = PAL[3];
+      ctx.fillRect(8, 133, 144, 4);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      return;
+    }
+
+    // Generic DMG landscape mock screen
+    ctx.fillStyle = PAL[1];
+    for (let i = 0; i < 3; i++) {
+      const cx = ((i * 64 + t * 5) % 200) - 24;
+      const cy = 12 + (i % 2) * 10;
+      ctx.fillRect(cx, cy + 3, 22, 4);
+      ctx.fillRect(cx + 4, cy, 14, 4);
+    }
+
+    ctx.fillStyle = PAL[2];
+    for (let i = 0; i < 3; i++) {
+      const hx = 10 + i * 58;
+      for (let r = 0; r < 10; r++) {
+        ctx.fillRect(hx + r * 2, 92 - r * 2, 40 - r * 4, 2);
+      }
+    }
+
+    ctx.fillStyle = PAL[1];
+    ctx.fillRect(0, 96, 160, 48);
+    ctx.fillStyle = PAL[2];
+    const phase = Math.floor(t * 2) % 2;
+    for (let x = 0; x < 160; x += 8) {
+      ctx.fillRect(x + phase * 4, 104, 3, 2);
+      ctx.fillRect(x + 4, 120, 3, 2);
+      ctx.fillRect(x + phase * 4, 134, 3, 2);
+    }
+
+    // Tree
+    ctx.fillStyle = PAL[3];
+    ctx.fillRect(18, 84, 5, 16);
+    ctx.fillStyle = PAL[2];
+    ctx.fillRect(10, 68, 21, 18);
+    ctx.fillRect(14, 62, 13, 8);
+
+    // House
+    ctx.fillStyle = PAL[2];
+    ctx.fillRect(102, 74, 42, 26);
+    ctx.fillStyle = PAL[3];
+    for (let r = 0; r < 7; r++) {
+      ctx.fillRect(100 + r * 2, 74 - r * 2, 46 - r * 4, 2);
+    }
+    ctx.fillStyle = PAL[0];
+    ctx.fillRect(106, 82, 8, 8);
+    ctx.fillRect(130, 84, 8, 16);
+    ctx.fillStyle = PAL[3];
+    ctx.fillRect(106, 82, 8, 2);
+    ctx.fillRect(110, 82, 2, 8);
+
+    // Player character
+    const bob = Math.floor(t * 3) % 2;
+    const px = 64 + Math.round(Math.sin(t * 0.8) * 2);
+    const py = 86 + bob;
+    ctx.fillStyle = PAL[3];
+    ctx.fillRect(px + 2, py, 8, 4);
+    ctx.fillStyle = PAL[0];
+    ctx.fillRect(px + 2, py + 4, 8, 4);
+    ctx.fillStyle = PAL[3];
+    ctx.fillRect(px + 8, py + 5, 2, 2);
+    ctx.fillStyle = PAL[2];
+    ctx.fillRect(px, py + 8, 12, 7);
+    ctx.fillStyle = PAL[3];
+    ctx.fillRect(px + 1, py + 15, 4, 3);
+    ctx.fillRect(px + 7, py + 15, 4, 3);
+  }
+
+  function drawGame() {
+    const rom = state.roms[state.romKey];
+    drawScene(gameCtx, rom.seed, state.animT);
+  }
+
+  function captureThumb() {
+    return gameCanvas.toDataURL('image/png');
+  }
+
+  function slotThumbHtml(slot) {
+    if (slot && slot.thumb) {
+      return '<div class="slot-thumb"><img src="' + slot.thumb + '" alt=""></div>';
+    }
+    return '<div class="slot-thumb">💾</div>';
+  }
+
+  function slotInfoHtml(slot, index) {
+    const n = index + 1;
+    if (!slot) {
+      return '<div class="slot-info"><div class="slot-name">Slot ' + n + '</div><div class="slot-status">Empty</div></div>';
+    }
+    return '<div class="slot-info"><div class="slot-name">Slot ' + n + '</div>' +
+      '<div class="slot-status">Saved · ' + formatTime(slot.savedAt) + '<br>' + formatPlayed(slot.played) + '</div></div>';
+  }
+
+  function renderSlotGrid() {
+    const rom = state.roms[state.romKey];
+    const grid = $('slotGrid');
+    grid.innerHTML = rom.slots.map((slot, i) => {
+      const selected = i === state.selectedSlot;
+      return '<button type="button" class="slot-card' + (selected ? ' selected' : '') + '" data-slot="' + i + '"' +
+        ' aria-pressed="' + selected + '"' + (state.busy ? ' disabled' : '') + '>' +
+        slotThumbHtml(slot) + slotInfoHtml(slot, i) +
+        '<span class="slot-check" aria-hidden="true">✓</span></button>';
+    }).join('');
+    grid.classList.toggle('busy', !!state.busy);
+    grid.querySelectorAll('.slot-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.busy) return;
+        state.selectedSlot = Number(btn.dataset.slot);
+        state.error = null;
+        renderSave();
+      });
+    });
+  }
+
+  function renderSlotFooter() {
+    const rom = state.roms[state.romKey];
+    const slot = rom.slots[state.selectedSlot];
+    const footer = $('slotFooter');
+    if (state.busy) {
+      footer.innerHTML = '<button type="button" class="btn btn-primary" disabled>' +
+        '<span class="spinner"></span>' + (state.busy === 'saving' ? 'Saving…' : 'Loading…') + '</button>';
+      return;
+    }
+    if (!slot) {
+      footer.innerHTML = '<button type="button" class="btn btn-primary" id="saveBtn">Save to Slot ' + (state.selectedSlot + 1) + '</button>';
+      $('saveBtn').addEventListener('click', () => {
+        if (state.busy) return;
+        state.error = null;
+        state.busy = 'saving';
+        renderSave();
+        setTimeout(finishSave, 650);
+      });
+    } else {
+      footer.innerHTML = '<button type="button" class="btn btn-primary" id="loadBtn">Load</button>' +
+        '<button type="button" class="btn btn-secondary" id="overwriteBtn">Overwrite</button>';
+      $('loadBtn').addEventListener('click', () => openConfirm('load'));
+      $('overwriteBtn').addEventListener('click', () => openConfirm('overwrite'));
+    }
+  }
+
+  function renderConfirm() {
+    const rom = state.roms[state.romKey];
+    const slot = rom.slots[state.selectedSlot];
+    const mini = $('miniSlot');
+    mini.innerHTML = slotThumbHtml(slot) + slotInfoHtml(slot, state.selectedSlot);
+    const confirmBtn = $('confirmBtn');
+    if (state.confirmKind === 'overwrite') {
+      confirmBtn.textContent = 'Overwrite';
+      confirmBtn.className = 'btn btn-destructive';
+    } else {
+      confirmBtn.textContent = 'Load';
+      confirmBtn.className = 'btn btn-primary';
+    }
+    confirmBtn.disabled = !!state.busy;
+    $('cancelConfirmBtn').disabled = !!state.busy;
+    confirmBtn.onclick = () => {
+      if (state.busy) return;
+      const kind = state.confirmKind;
+      state.saveView = 'slots';
+      state.confirmKind = null;
+      state.error = null;
+      state.busy = kind === 'overwrite' ? 'saving' : 'loading';
+      renderSave();
+      setTimeout(kind === 'overwrite' ? finishSave : finishLoad, kind === 'overwrite' ? 650 : 750);
+    };
+    $('cancelConfirmBtn').onclick = () => {
+      if (state.busy) return;
+      state.saveView = 'slots';
+      state.confirmKind = null;
+      renderSave();
+    };
+  }
+
+  function renderSave() {
+    const rom = state.roms[state.romKey];
+    const n = state.selectedSlot + 1;
+    const confirm = state.saveView === 'confirm';
+    if (confirm) {
+      const slot = rom.slots[state.selectedSlot];
+      if (state.confirmKind === 'overwrite') {
+        $('saveTitle').textContent = 'Overwrite Slot ' + n + '?';
+        $('saveSubtitle').textContent = slot ? 'This replaces the snapshot from ' + formatTime(slot.savedAt) + '.' : '';
+      } else {
+        $('saveTitle').textContent = 'Load Slot ' + n + '?';
+        $('saveSubtitle').textContent = 'Your current progress will be replaced. The in-game battery save is updated to this snapshot.';
+      }
+    } else {
+      $('saveTitle').textContent = 'Save States';
+      $('saveSubtitle').textContent = 'Paused · ' + rom.title;
+    }
+    if (state.error && !confirm) {
+      $('saveErrorLabel').textContent = state.error;
+      $('saveErrorCard').hidden = false;
+    } else {
+      $('saveErrorCard').hidden = true;
+    }
+    $('slotsView').hidden = confirm;
+    $('confirmView').hidden = !confirm;
+    $('saveClose').disabled = !!state.busy;
+    if (confirm) {
+      renderConfirm();
+    } else {
+      renderSlotGrid();
+      renderSlotFooter();
+    }
+  }
+
+  function consumeError(kind) {
+    const opt = ERROR_OPTIONS[state.pendingError];
+    if (opt && opt.kind === kind) {
+      state.pendingError = 'none';
+      $('errorSelect').value = 'none';
+      return opt.message;
+    }
+    return null;
+  }
+
+  function finishSave() {
+    const err = consumeError('save');
+    if (err) {
+      state.busy = null;
+      state.error = err;
+      renderSave();
+      return;
+    }
+    const rom = state.roms[state.romKey];
+    rom.slots[state.selectedSlot] = {
+      savedAt: new Date(),
+      played: state.played,
+      sceneT: state.animT,
+      thumb: captureThumb()
+    };
+    state.busy = null;
+    state.error = null;
+    renderSave();
+  }
+
+  function finishLoad() {
+    const err = consumeError('load');
+    if (err) {
+      state.busy = null;
+      state.error = err;
+      renderSave();
+      return;
+    }
+    const slot = state.roms[state.romKey].slots[state.selectedSlot];
+    state.busy = null;
+    state.error = null;
+    if (slot) {
+      state.played = slot.played;
+      state.playedAccum = 0;
+      state.animT = slot.sceneT;
+      drawGame();
+    }
+    closeSaveStates();
+  }
+
+  function openConfirm(kind) {
+    if (state.busy) return;
+    if (!state.roms[state.romKey].slots[state.selectedSlot]) return;
+    state.confirmKind = kind;
+    state.saveView = 'confirm';
+    state.error = null;
+    renderSave();
+  }
+
+  function openRomMenu() {
+    if (state.saveOpen || state.busy) return;
+    state.romMenuOpen = true;
+    $('romErrorCard').hidden = true;
+    $('centerBtn').classList.add('open');
+    $('romOverlay').classList.add('open');
+  }
+
+  function closeRomMenu() {
+    if (!state.romMenuOpen) return;
+    state.romMenuOpen = false;
+    $('romErrorCard').hidden = true;
+    $('romOverlay').classList.remove('open');
+    if (!state.saveOpen) $('centerBtn').classList.remove('open');
+  }
+
+  function openSaveStates() {
+    if (state.busy) return;
+    state.romMenuOpen = false;
+    $('romOverlay').classList.remove('open');
+    $('romErrorCard').hidden = true;
+    state.saveOpen = true;
+    state.saveView = 'slots';
+    state.confirmKind = null;
+    state.selectedSlot = 0;
+    state.busy = null;
+    state.error = null;
+    $('centerBtn').classList.add('open');
+    $('statusLabel').textContent = 'Paused';
+    drawGame();
+    renderSave();
+    $('saveOverlay').classList.add('open');
+  }
+
+  function closeSaveStates() {
+    if (!state.saveOpen || state.busy) return;
+    state.saveOpen = false;
+    state.saveView = 'slots';
+    state.confirmKind = null;
+    state.error = null;
+    state.busy = null;
+    $('saveOverlay').classList.remove('open');
+    $('centerBtn').classList.remove('open');
+    $('statusLabel').textContent = 'Running';
+    drawGame();
+  }
+
+  function chooseRom() {
+    $('romErrorLabel').textContent = 'ROM picker is not available in the prototype.';
+    $('romErrorCard').hidden = false;
+  }
+
+  function startTestRom() {
+    closeRomMenu();
+    state.romKey = 'test';
+    state.played = 0;
+    state.playedAccum = 0;
+    state.animT = 0;
+    drawGame();
+  }
+
+  function resetAll() {
+    state.roms = createRoms();
+    state.romKey = 'crystal';
+    state.played = 7500;
+    state.playedAccum = 0;
+    state.animT = 0;
+    state.romMenuOpen = false;
+    state.saveOpen = false;
+    state.saveView = 'slots';
+    state.confirmKind = null;
+    state.selectedSlot = 0;
+    state.busy = null;
+    state.error = null;
+    state.pendingError = 'none';
+    $('errorSelect').value = 'none';
+    $('maskToggle').checked = true;
+    $('adapterMask').classList.remove('off');
+    $('romOverlay').classList.remove('open');
+    $('saveOverlay').classList.remove('open');
+    $('romErrorCard').hidden = true;
+    $('centerBtn').classList.remove('open');
+    $('statusLabel').textContent = 'Running';
+    drawGame();
+    const savedAt = new Date();
+    savedAt.setHours(14, 32, 0, 0);
+    state.roms.crystal.slots[0] = {
+      savedAt: savedAt,
+      played: 7500,
+      sceneT: 0,
+      thumb: captureThumb()
+    };
+    renderSave();
+  }
+
+  // Wiring
+  $('centerBtn').addEventListener('click', () => {
+    if (state.saveOpen) return;
+    if (state.romMenuOpen) closeRomMenu(); else openRomMenu();
+  });
+  $('romClose').addEventListener('click', closeRomMenu);
+  $('romCancel').addEventListener('click', closeRomMenu);
+  $('saveClose').addEventListener('click', () => { if (!state.busy) closeSaveStates(); });
+  $('chooseRomBtn').addEventListener('click', chooseRom);
+  $('testRomBtn').addEventListener('click', startTestRom);
+  $('saveStatesBtn').addEventListener('click', openSaveStates);
+
+  $('romOverlay').addEventListener('click', (e) => {
+    if (e.target === $('romOverlay')) closeRomMenu();
+  });
+  $('saveOverlay').addEventListener('click', (e) => {
+    if (e.target === $('saveOverlay') && !state.busy) closeSaveStates();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (state.saveOpen) {
+      if (!state.busy) closeSaveStates();
+    } else if (state.romMenuOpen) {
+      closeRomMenu();
+    }
+  });
+
+  $('maskToggle').addEventListener('change', (e) => {
+    $('adapterMask').classList.toggle('off', !e.target.checked);
+  });
+  $('errorSelect').addEventListener('change', (e) => {
+    state.pendingError = e.target.value;
+  });
+  $('resetBtn').addEventListener('click', resetAll);
+
+  // Device scaling
+  const DEVICE_W = 410;
+  const DEVICE_H = 820;
+  function fitDevice() {
+    const stage = $('stage');
+    const wrap = $('deviceWrap');
+    const device = $('device');
+    const stageRect = stage.getBoundingClientRect();
+    const availW = Math.max(100, stage.clientWidth - 8);
+    const availH = Math.max(200, window.innerHeight - stageRect.top - 8);
+    const scale = Math.min(1, availW / DEVICE_W, availH / DEVICE_H);
+    wrap.style.width = (DEVICE_W * scale) + 'px';
+    wrap.style.height = (DEVICE_H * scale) + 'px';
+    device.style.transform = 'scale(' + scale + ')';
+  }
+  window.addEventListener('resize', fitDevice);
+
+  // Running loop: animation and played time advance only while not paused
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.1, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+    if (!state.saveOpen) {
+      state.animT += dt;
+      state.playedAccum += dt;
+      if (state.playedAccum >= 1) {
+        const whole = Math.floor(state.playedAccum);
+        state.played += whole;
+        state.playedAccum -= whole;
+      }
+      drawGame();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  resetAll();
+  fitDevice();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

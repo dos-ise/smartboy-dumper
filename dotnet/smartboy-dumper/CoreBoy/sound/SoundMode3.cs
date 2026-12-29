@@ -34,6 +34,38 @@ namespace CoreBoy.sound
             }
         }
 
+        internal override void SaveState(state.StateWriter writer)
+        {
+            base.SaveState(writer);
+            _waveRam.SaveState(writer);
+            writer.WriteInt32(_freqDivider);
+            writer.WriteInt32(_lastOutput);
+            writer.WriteInt32(_i);
+            writer.WriteInt32(_ticksSinceRead);
+            writer.WriteInt32(_lastReadAddress);
+            writer.WriteByte(_buffer);
+            writer.WriteBool(_triggered);
+        }
+
+        internal override void LoadState(state.StateReader reader) => LoadState(reader, true);
+
+        internal override void LoadState(state.StateReader reader, bool ensureEnd)
+        {
+            base.LoadState(reader, false);
+            _waveRam.LoadState(reader);
+            _freqDivider = reader.ReadInt32();
+            _lastOutput = reader.ReadRange(15);
+            _i = reader.ReadRange(31);
+            _ticksSinceRead = reader.ReadInt32();
+            _lastReadAddress = reader.ReadInt32();
+            _buffer = reader.ReadByte();
+            _triggered = reader.ReadBool();
+            if (ensureEnd)
+            {
+                reader.EnsureEnd();
+            }
+        }
+
         public override bool Accepts(int address) => _waveRam.Accepts(address) || base.Accepts(address);
 
         public override int GetByte(int address)

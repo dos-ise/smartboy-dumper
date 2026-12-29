@@ -5,7 +5,7 @@ using CoreBoy.sound;
 
 namespace SmartBoyDumperMAUI
 {
-    public class MauiSoundOutput : ISoundOutput
+    public class MauiSoundOutput : ISoundOutput, CoreBoy.ISaveStateSoundOutput
     {
         private const int SampleRate = 44100;
         private const int MaxQueuedFrames = 8192;
@@ -157,6 +157,22 @@ namespace SmartBoyDumperMAUI
                 {
                     Monitor.Pulse(_sync);
                 }
+            }
+        }
+
+        public void Reset()
+        {
+            lock (_sync)
+            {
+                _writePosition = 0;
+                _readPosition = 0;
+                _queuedFrames = 0;
+                _leftPrevInput = 0;
+                _leftPrevOutput = 0;
+                _rightPrevInput = 0;
+                _rightPrevOutput = 0;
+                Array.Clear(_pcm, 0, _pcm.Length);
+                Monitor.PulseAll(_sync);
             }
         }
 
