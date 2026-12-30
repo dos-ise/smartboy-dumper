@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Save States – UI-Prototyp</title>
+<title>SmartBoy UI-Prototyp – Main View, Menü &amp; Save States</title>
 <style>
   :root {
     --primary: #3A6FF7;
@@ -273,30 +273,153 @@
     border-radius: 10px;
   }
 
-  /* Center button (existing EmulatorPage style) */
-  .center-btn {
+  /* Shared navigation button: fixed outside the emulator page so the
+     bottom-center affordance is always visible and tappable. */
+  .nav-btn {
     position: absolute;
     left: 50%;
-    bottom: 16px;
+    bottom: 26px;
     transform: translateX(-50%);
-    width: 56px;
+    z-index: 50;
+    width: 108px;
     height: 56px;
-    border-radius: 50%;
-    background: #555561;
-    color: #F2EFEA;
-    border: 2px solid #BDBAB5;
-    font-size: 22px;
-    line-height: 1;
-    padding: 0;
+    border-radius: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #20232D;
+    color: #FFFFFF;
+    padding: 0 14px;
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 30;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    box-shadow: 0 8px 20px rgba(20, 24, 40, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     cursor: pointer;
-    transition: border-color 0.12s ease;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
   }
-  .center-btn.open { border-color: var(--primary); border-width: 3px; }
-  .center-btn:active { transform: translateX(-50%) scale(0.96); }
+  .nav-btn svg { width: 20px; height: 20px; flex: none; display: block; }
+  .nav-btn .icon-close { display: none; }
+  .nav-btn.open {
+    background: var(--primary);
+    border-color: rgba(255, 255, 255, 0.28);
+    box-shadow: 0 10px 24px rgba(58, 111, 247, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  .nav-btn.open .icon-menu { display: none; }
+  .nav-btn.open .icon-close { display: block; }
+  .nav-btn:active { transform: translateX(-50%) scale(0.96); }
+  .nav-btn:focus-visible { outline-offset: 3px; }
+
+  /* MainPage – cartridge backup view */
+  .main-view {
+    position: absolute;
+    inset: 0;
+    background: #F4F5F8;
+    padding: 20px 20px 88px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+  }
+  .main-view-header { display: flex; flex-direction: column; gap: 2px; flex: none; }
+  .main-view-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+  }
+  .main-view-subtitle { font-size: 12px; color: var(--text-secondary); }
+  .output-row { display: flex; align-items: center; gap: 8px; min-width: 0; flex: none; }
+  .output-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .output-change {
+    border: none;
+    background: transparent;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 4px;
+    cursor: pointer;
+    flex: none;
+  }
+  .main-card {
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: none;
+  }
+  .main-card-head { display: flex; align-items: center; gap: 12px; }
+  .main-status-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: #EEF1F8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex: none;
+  }
+  .main-status-text { min-width: 0; }
+  .main-status-title { font-size: 16px; font-weight: 700; color: var(--text-primary); line-height: 1.25; }
+  .main-status-subtitle { font-size: 12px; color: var(--text-secondary); line-height: 1.35; margin-top: 1px; }
+  .main-result { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #EEF0F5; padding-top: 12px; }
+  .main-result-path {
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .main-result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .main-btn {
+    height: 52px;
+    border-radius: 14px;
+    border: none;
+    font-size: 16px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    padding: 0 12px;
+  }
+  .main-btn-primary { background: var(--primary); color: #FFFFFF; }
+  .main-btn-secondary {
+    height: 44px;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--primary);
+    border: 1.5px solid var(--primary);
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .main-error {
+    background: #FDEEEE;
+    border-radius: 16px;
+    padding: 12px;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--danger);
+    flex: none;
+  }
 
   /* Top sheets – same pattern as RomMenuView */
   .sheet-overlay {
@@ -565,7 +688,7 @@
 </head>
 <body>
   <header class="proto-header">
-    <div class="proto-title">Save States – UI-Prototyp <span>baut auf EmulatorPage + RomMenuView auf</span></div>
+    <div class="proto-title">SmartBoy UI-Prototyp <span>Main View · Center-Menü · Save States</span></div>
     <div class="proto-controls">
       <label class="chip"><input type="checkbox" id="maskToggle" checked> Adapter-Maske</label>
       <label class="select-wrap">Fehler:
@@ -585,7 +708,38 @@
     <div id="deviceWrap">
       <div id="device">
         <div class="screen">
-          <div class="emulator">
+          <!-- MainPage – cartridge backup / main view -->
+          <div class="main-view" id="mainView" hidden>
+            <div class="main-view-header">
+              <div class="main-view-title">Smartboy Companion</div>
+              <div class="main-view-subtitle">Game Boy Cartridge Backup</div>
+            </div>
+            <div class="output-row">
+              <span class="output-label">Saving to: Downloads</span>
+              <button type="button" class="output-change" id="mainChangeBtn">Change</button>
+            </div>
+            <div class="main-card">
+              <div class="main-card-head">
+                <div class="main-status-icon" id="mainStatusIcon">🎮</div>
+                <div class="main-status-text">
+                  <div class="main-status-title" id="mainStatusTitle">Ready</div>
+                  <div class="main-status-subtitle" id="mainStatusSubtitle">Connect the adapter and start.</div>
+                </div>
+              </div>
+              <div class="main-result" id="mainResult" hidden>
+                <div class="main-result-path" id="mainResultPath">Saved · Pokémon Crystal.gbc</div>
+                <div class="main-result-actions">
+                  <button type="button" class="main-btn-secondary" id="mainSaveAsBtn">Save to Downloads</button>
+                  <button type="button" class="main-btn-secondary" id="mainShareBtn">Share</button>
+                </div>
+                <button type="button" class="main-btn main-btn-primary" id="mainPlayBtn">▶ Play Now</button>
+              </div>
+            </div>
+            <button type="button" class="main-btn main-btn-primary" id="mainStartBtn">Start Dump</button>
+            <div class="main-error" id="mainError" hidden></div>
+          </div>
+
+          <div class="emulator" id="emulatorView">
             <!-- Upper visible half: bezel + game screen + status -->
             <div class="upper-half">
               <div class="bezel">
@@ -619,9 +773,6 @@
             <div class="adapter-mask" id="adapterMask">
               <span>SmartBoy-Adapter verdeckt die untere Bildschirmhälfte</span>
             </div>
-
-            <!-- Existing center button -->
-            <button type="button" class="center-btn" id="centerBtn" aria-label="Open ROM menu">●</button>
 
             <!-- RomMenuView top sheet -->
             <div class="sheet-overlay" id="romOverlay" aria-hidden="true">
@@ -660,6 +811,14 @@
                     </span>
                     <span class="menu-chevron">›</span>
                   </button>
+                  <button type="button" class="menu-card" id="mainViewBtn">
+                    <span class="menu-icon">🏠</span>
+                    <span class="menu-text">
+                      <span class="menu-title">Main View</span>
+                      <span class="menu-subtitle">Stop emulation and return to cartridge backup</span>
+                    </span>
+                    <span class="menu-chevron">›</span>
+                  </button>
                 </div>
                 <button type="button" class="rom-cancel" id="romCancel">Cancel</button>
               </div>
@@ -694,6 +853,16 @@
             </div>
           </div>
         </div>
+
+        <button type="button" class="nav-btn" id="navBtn" aria-label="Open menu" aria-expanded="false" aria-controls="romOverlay">
+          <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+          <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"/>
+          </svg>
+          <span id="navLabel">Menu</span>
+        </button>
       </div>
     </div>
   </main>
@@ -720,6 +889,7 @@
     playedAccum: 0,
     animT: 0,
     roms: {},
+    view: 'emulator',
     romMenuOpen: false,
     saveOpen: false,
     saveView: 'slots',
@@ -1055,12 +1225,22 @@
     renderSave();
   }
 
+  function syncNavButton() {
+    const open = state.romMenuOpen || state.saveOpen;
+    const nav = $('navBtn');
+    nav.classList.toggle('open', open);
+    nav.setAttribute('aria-expanded', String(open));
+    nav.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    $('navLabel').textContent = open ? 'Close' : 'Menu';
+  }
+
   function openRomMenu() {
     if (state.saveOpen || state.busy) return;
     state.romMenuOpen = true;
     $('romErrorCard').hidden = true;
-    $('centerBtn').classList.add('open');
     $('romOverlay').classList.add('open');
+    $('romOverlay').setAttribute('aria-hidden', 'false');
+    syncNavButton();
   }
 
   function closeRomMenu() {
@@ -1068,7 +1248,8 @@
     state.romMenuOpen = false;
     $('romErrorCard').hidden = true;
     $('romOverlay').classList.remove('open');
-    if (!state.saveOpen) $('centerBtn').classList.remove('open');
+    $('romOverlay').setAttribute('aria-hidden', 'true');
+    syncNavButton();
   }
 
   function openSaveStates() {
@@ -1082,11 +1263,12 @@
     state.selectedSlot = 0;
     state.busy = null;
     state.error = null;
-    $('centerBtn').classList.add('open');
     $('statusLabel').textContent = 'Paused';
     drawGame();
     renderSave();
     $('saveOverlay').classList.add('open');
+    $('saveOverlay').setAttribute('aria-hidden', 'false');
+    syncNavButton();
   }
 
   function closeSaveStates() {
@@ -1097,14 +1279,53 @@
     state.error = null;
     state.busy = null;
     $('saveOverlay').classList.remove('open');
-    $('centerBtn').classList.remove('open');
+    $('saveOverlay').setAttribute('aria-hidden', 'true');
     $('statusLabel').textContent = 'Running';
     drawGame();
+    syncNavButton();
   }
 
   function chooseRom() {
     $('romErrorLabel').textContent = 'ROM picker is not available in the prototype.';
     $('romErrorCard').hidden = false;
+  }
+
+  function setView(view) {
+    state.view = view;
+    $('mainView').hidden = view !== 'main';
+    $('emulatorView').hidden = view !== 'emulator';
+    $('saveStatesBtn').hidden = view !== 'emulator';
+    $('mainViewBtn').hidden = view !== 'emulator';
+  }
+
+  function showMainView() {
+    if (state.saveOpen || state.busy) return;
+    closeRomMenu();
+    setView('main');
+  }
+
+  function openEmulatorFromMain() {
+    setView('emulator');
+    if (!state.romKey || !state.roms[state.romKey]) state.romKey = 'crystal';
+    drawGame();
+  }
+
+  function startDump() {
+    const error = $('mainError');
+    error.hidden = true;
+    $('mainStatusIcon').textContent = '🔌';
+    $('mainStatusTitle').textContent = 'Connected';
+    $('mainStatusSubtitle').textContent = 'Waiting for device status...';
+    $('mainStartBtn').textContent = 'Cancel';
+    setTimeout(() => {
+      if (state.view !== 'main') return;
+      $('mainStatusIcon').textContent = '✅';
+      $('mainStatusTitle').textContent = 'Dump complete';
+      $('mainStatusSubtitle').textContent = 'Pokémon Crystal.gbc saved to Downloads';
+      $('mainStartBtn').textContent = 'Start Dump';
+      $('mainResult').hidden = false;
+      $('mainResultPath').textContent = 'Saved · Pokémon Crystal.gbc';
+    }, 900);
   }
 
   function startTestRom() {
@@ -1136,8 +1357,15 @@
     $('romOverlay').classList.remove('open');
     $('saveOverlay').classList.remove('open');
     $('romErrorCard').hidden = true;
-    $('centerBtn').classList.remove('open');
     $('statusLabel').textContent = 'Running';
+    $('mainResult').hidden = true;
+    $('mainError').hidden = true;
+    $('mainStatusIcon').textContent = '🎮';
+    $('mainStatusTitle').textContent = 'Ready';
+    $('mainStatusSubtitle').textContent = 'Connect the adapter and start.';
+    $('mainStartBtn').textContent = 'Start Dump';
+    setView('emulator');
+    syncNavButton();
     drawGame();
     const savedAt = new Date();
     savedAt.setHours(14, 32, 0, 0);
@@ -1151,9 +1379,16 @@
   }
 
   // Wiring
-  $('centerBtn').addEventListener('click', () => {
+  $('navBtn').addEventListener('click', () => {
     if (state.saveOpen) return;
     if (state.romMenuOpen) closeRomMenu(); else openRomMenu();
+  });
+  $('mainViewBtn').addEventListener('click', showMainView);
+  $('mainPlayBtn').addEventListener('click', openEmulatorFromMain);
+  $('mainStartBtn').addEventListener('click', startDump);
+  $('mainChangeBtn').addEventListener('click', () => {
+    $('mainError').textContent = 'Folder picker is not available in the prototype.';
+    $('mainError').hidden = false;
   });
   $('romClose').addEventListener('click', closeRomMenu);
   $('romCancel').addEventListener('click', closeRomMenu);
@@ -1208,7 +1443,7 @@
   function loop(ts) {
     const dt = Math.min(0.1, Math.max(0, (ts - lastTs) / 1000));
     lastTs = ts;
-    if (!state.saveOpen) {
+    if (!state.saveOpen && state.view === 'emulator') {
       state.animT += dt;
       state.playedAccum += dt;
       if (state.playedAccum >= 1) {
