@@ -2,8 +2,13 @@ namespace SmartBoyDumperMAUI
 {
     public partial class RomMenuView : ContentView
     {
-        private static readonly Color OpenBorderColor = Color.FromArgb("#3A6FF7");
-        private static readonly Color ClosedBorderColor = Color.FromArgb("#BDBAB5");
+        private static readonly Color OpenBackgroundColor = Color.FromArgb("#3A6FF7");
+        private static readonly Color ClosedBackgroundColor = Color.FromArgb("#20232D");
+        private static readonly Color OpenBorderColor = Color.FromArgb("#66FFFFFF");
+        private static readonly Color ClosedBorderColor = Color.FromArgb("#29FFFFFF");
+
+        private const string ClosedLabel = "☰  Menu";
+        private const string OpenLabel = "✕  Close";
 
         private bool _isOpen;
         private bool _isBusy;
@@ -20,10 +25,16 @@ namespace SmartBoyDumperMAUI
         public bool EmulatorContext
         {
             get => SaveStatesMenuCard.IsVisible;
-            set => SaveStatesMenuCard.IsVisible = value;
+            set
+            {
+                SaveStatesMenuCard.IsVisible = value;
+                MainViewMenuCard.IsVisible = value;
+            }
         }
 
         public event EventHandler? SaveStatesRequested;
+
+        public event EventHandler? MainViewRequested;
 
         public event EventHandler<string>? RomChosen;
 
@@ -48,11 +59,7 @@ namespace SmartBoyDumperMAUI
         {
             _isOpen = true;
             RomMenuErrorCard.IsVisible = false;
-            if (ToggleButton != null)
-            {
-                ToggleButton.BorderColor = OpenBorderColor;
-                ToggleButton.BorderWidth = 3;
-            }
+            ApplyToggleState(isOpen: true);
 
             RomMenuOverlay.IsVisible = true;
             RomMenuOverlay.Opacity = 0;
@@ -70,17 +77,28 @@ namespace SmartBoyDumperMAUI
             }
 
             _isOpen = false;
-            if (ToggleButton != null)
-            {
-                ToggleButton.BorderColor = ClosedBorderColor;
-                ToggleButton.BorderWidth = 2;
-            }
+            ApplyToggleState(isOpen: false);
             RomMenuErrorCard.IsVisible = false;
 
             await Task.WhenAll(
                 RomMenuOverlay.FadeTo(0, 150, Easing.CubicIn),
                 RomMenuSheet.TranslateTo(0, -24, 150, Easing.CubicIn));
             RomMenuOverlay.IsVisible = false;
+        }
+
+        private void ApplyToggleState(bool isOpen)
+        {
+            if (ToggleButton == null)
+            {
+                return;
+            }
+
+            ToggleButton.Text = isOpen ? OpenLabel : ClosedLabel;
+            ToggleButton.BackgroundColor = isOpen ? OpenBackgroundColor : ClosedBackgroundColor;
+            ToggleButton.BorderColor = isOpen ? OpenBorderColor : ClosedBorderColor;
+            ToggleButton.BorderWidth = 1;
+            SemanticProperties.SetDescription(ToggleButton, isOpen ? "Close menu" : "Open menu");
+            SemanticProperties.SetHint(ToggleButton, isOpen ? "Closes the ROM menu" : "Opens the ROM menu at the top of the screen");
         }
 
         private async void OnOverlayTapped(object? sender, TappedEventArgs e)
@@ -107,6 +125,17 @@ namespace SmartBoyDumperMAUI
         {
             await CloseAsync();
             SaveStatesRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private async void OnMainViewMenuTapped(object? sender, TappedEventArgs e)
+        {
+            if (_isBusy)
+            {
+                return;
+            }
+
+            await CloseAsync();
+            MainViewRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private async Task LoadRomAsync(Func<Task<string>> loadRom)

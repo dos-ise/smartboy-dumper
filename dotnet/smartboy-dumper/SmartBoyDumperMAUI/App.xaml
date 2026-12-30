@@ -9,6 +9,26 @@
                 <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
                 <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Bottom-center menu pill shared by MainPage and EmulatorPage.
+                 Menu/Close label and colors are switched by RomMenuView. -->
+            <Style x:Key="CenterMenuButtonStyle" TargetType="Button">
+                <Setter Property="BackgroundColor" Value="#20232D" />
+                <Setter Property="TextColor" Value="White" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="CornerRadius" Value="28" />
+                <Setter Property="WidthRequest" Value="108" />
+                <Setter Property="HeightRequest" Value="56" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="BorderColor" Value="#29FFFFFF" />
+                <Setter Property="BorderWidth" Value="1" />
+                <Setter Property="Shadow">
+                    <Setter.Value>
+                        <Shadow Brush="#141828" Opacity="0.32" Radius="20" Offset="0,8" />
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

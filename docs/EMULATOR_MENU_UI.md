@@ -1,6 +1,6 @@
 # Emulator-Menü & Rückkehr zur Main View – UI-Konzept
 
-Status: Konzept für den Prototyp; Umsetzung in MAUI steht noch aus.
+Status: Konzept; im Prototyp und in der MAUI-App umgesetzt.
 
 > Klickbarer Prototyp: [`SAVE_STATES_PROTOTYPE.html`](SAVE_STATES_PROTOTYPE.html) (eigenständig, im Browser öffnen).
 > Ergänzt das Save-States-Konzept [`SAVE_STATES_UI.md`](SAVE_STATES_UI.md) um den Rückweg zur Main View und den neu gestalteten Center-Button.
@@ -68,7 +68,8 @@ geschlossen:              geöffnet:
 - **Label:** `Menu` bzw. `Close`, 13 Bold, `letter-spacing 0.01em`.
 - **Farbe geschlossen:** Hintergrund `#20232D`, Text/Icon `#FFFFFF`, Border `1px rgba(255,255,255,0.16)`, Schatten `0 8px 20px rgba(20,24,40,0.32)` + innerer Highlight.
 - **Farbe geöffnet:** Hintergrund `#3A6FF7`, Border `1px rgba(255,255,255,0.28)`, Schatten `0 10px 24px rgba(58,111,247,0.4)`.
-- **Position:** horizontal zentriert, `bottom: 16 dp` (im Prototyp `26 px` innerhalb des Geräte-Screens), `z-index` über Sheets (Prototyp 50, MAUI 30; Save-State-Sheet bleibt darüber). Auf der Main View identisch positioniert in der unteren Zeile.
+- **Position:** horizontal zentriert, `bottom: 16 dp` (im Prototyp `26 px` innerhalb des Geräte-Screens), `z-index` über dem ROM-Menü (Prototyp 50, MAUI 30; das Save-State-Sheet bleibt mit 40 darüber und verdeckt den Button). Auf der Main View identisch positioniert in der unteren Zeile.
+- **Umsetzung in MAUI:** gemeinsamer `Button`-Style `CenterMenuButtonStyle` in `App.xaml`; `RomMenuView.ApplyToggleState` wechselt Text (`☰  Menu` / `✕  Close`), Hintergrund-, Border-Farbe und `SemanticProperties` beim Öffnen/Schließen.
 - **Warum beschriftet:** Der bisherige `●`-Button war nicht selbsterklärend. Icon + Label „Menu“ machen die Funktion ohne Vorwissen erkennbar; der Wechsel zu „✕ Close“ zeigt den Zustand des Sheets an. Der Button bleibt auch auf dem grauen Emulator-Hintergrund (`#C0C0C0`) und auf dem hellen Main-View-Hintergrund (`#F4F5F8`) kontrastreich.
 
 ### 4.2 Zustände
@@ -126,13 +127,11 @@ geschlossen:              geöffnet:
 - **Kein weiterer Bestätigungsschritt:** Tap auf die Karte löst `MainViewRequested` aus; die Emulator-Page behandelt das Event (analog `SaveStatesRequested`).
 - **Fehlerfall:** Kein eigener Fehlerzustand nötig; der Wechsel ist lokal und kann nicht fehlschlagen. Falls die Navigation nicht möglich ist (Page nicht im Stack), bleibt der Emulator offen.
 
-## 6. Verhalten im Code (Vorschlag)
+## 6. Verhalten im Code
 
-- **`RomMenuView`:** neue `Border x:Name="MainViewMenuCard"` mit `TapGestureRecognizer` → `OnMainViewMenuTapped`; Event `public event EventHandler? MainViewRequested;`; im Handler `await CloseAsync(); MainViewRequested?.Invoke(this, EventArgs.Empty);`.
-- **`EmulatorPage`:** `RomMenu.MainViewRequested += OnMainViewRequested;` mit
-  `await SaveStateSheet.CloseAsync(); StopEmulator(); await Navigation.PopAsync();`.
-  Der bestehende `OnDisappearing`-Pfad räumt zusätzlich auf; `PopAsync` ist idempotent gegenüber dem bereits gestoppten Emulator.
-- **`MainPage`/`EmulatorPage` XAML:** `CenterButton` durch die Pill ersetzen (z. B. `Border`/`Grid` mit Icon-Label oder `Button` mit `Text="☰  Menu"` und angepasstem Style; `CornerRadius=28`, `WidthRequest=108`, `HeightRequest=56`, `BackgroundColor="#20232D"`, `TextColor="White"`, `BorderColor="#40FFFFFF"`, `BorderWidth=1`). Zustandswechsel (Open/Closed) setzt Text, Farbe und Border wie in `RomMenuView.OpenAsync/CloseAsync` bereits für `OpenBorderColor`/`ClosedBorderColor` vorgesehen.
+- **`RomMenuView`:** `Border x:Name="MainViewMenuCard"` mit `TapGestureRecognizer` → `OnMainViewMenuTapped`; Event `public event EventHandler? MainViewRequested;`; im Handler `await CloseAsync(); MainViewRequested?.Invoke(this, EventArgs.Empty);`. `EmulatorContext` schaltet `SaveStatesMenuCard` und `MainViewMenuCard` gemeinsam sichtbar/unsichtbar.
+- **`EmulatorPage`:** `RomMenu.MainViewRequested += OnMainViewRequested;`. Der Handler ist per `_isLeaving` gegen Doppel-Taps geschützt, schließt ein offenes Save-State-Sheet, stoppt die Emulation mit `StopEmulator(releaseDrawable: false)` und ruft `Navigation.PopAsync()` auf. `OnDisappearing` räumt auf und gibt den Drawable frei; `OnAppearing` setzt `_isLeaving` zurück.
+- **`MainPage`/`EmulatorPage` XAML:** `CenterButton` ist die Pill (`Text="☰  Menu"`, `Style="{StaticResource CenterMenuButtonStyle}"`, `WidthRequest=108`, `HeightRequest=56`, `CornerRadius=28`, `BackgroundColor="#20232D"`, `TextColor="White"`, `BorderColor="#29FFFFFF"`, `BorderWidth=1`, `Shadow`). `RomMenuView.ApplyToggleState` wechselt zwischen `☰  Menu` (`#20232D`) und `✕  Close` (`#3A6FF7`, Border `#66FFFFFF`).
 - **Keine Änderung an `App.xaml.cs`:** `MainPage` bleibt Root; `PopAsync` kehrt zu ihr zurück.
 
 ## 7. Texte (UI-Sprache Englisch)
@@ -173,9 +172,9 @@ geschlossen:              geöffnet:
 - **Kontrast:** Weißer Text auf `#20232D` und `#3A6FF7` erfüllt hohen Kontrast; Icon und Label sind nicht allein farbcodiert (Zustand zusätzlich über Text/Icon).
 - **Screenreader:** Button-Description wechselt mit dem Zustand; die Menü-Karte hat eine vollständige Description.
 
-## 10. Offene UI-Entscheidungen
+## 10. Umgesetzte UI-Entscheidungen
 
-1. Button-Beschriftung `Menu` (empfohlen) oder `ROMs`? `Menu` ist im Emulator-Kontext allgemeiner und deckt auch „Main View“/„Save States“ ab.
-2. Beim Verlassen des Emulators einen kurzen Bestätigungsdialog zeigen (z. B. „Leave emulator? Unsaved progress will be lost.“) oder direkt zurückkehren (empfohlen, wie Android-Back)?
-3. Button auf der Main View ebenfalls als Pill `Menu` beschriften (empfohlen für Konsistenz) oder dort beim bisherigen `●` bleiben?
-4. Die Karte „Main View“ im Emulator-Menü zusätzlich mit Trennlinie von den ROM-Aktionen absetzen?
+1. Button-Beschriftung `Menu` (deckt im Emulator-Kontext auch „Main View“/„Save States“ ab).
+2. Kein Bestätigungsdialog beim Verlassen des Emulators (wie Android-Back).
+3. Die Pill `Menu` wird auf Main View und Emulator identisch verwendet.
+4. Die Karte „Main View“ steht ohne Trennlinie direkt unter „Save States“ (gleicher Kartenstil, vierte Karte).

@@ -53,25 +53,18 @@
                    TextColor="#F2F2F2" HorizontalOptions="End" />
         </VerticalStackLayout>
 
-        <!-- Button unten mittig; Farbe an den Game-Boy-Rahmen angepasst.
-             Opens/closes the ROM menu at the top of the screen. -->
+        <!-- Button unten mittig: beschriftete Pill, öffnet/schließt das
+             ROM-Menü oben. Label/Farbe wechselt über RomMenuView. -->
         <Button Grid.Row="0" Grid.RowSpan="2"
                 x:Name="CenterButton"
-                Text="●"
-                FontSize="22"
-                BackgroundColor="#555561"
-                TextColor="#F2EFEA"
-                BorderColor="#BDBAB5"
-                BorderWidth="2"
+                Text="☰  Menu"
+                Style="{StaticResource CenterMenuButtonStyle}"
                 HorizontalOptions="Center"
                 VerticalOptions="End"
-                WidthRequest="56"
-                HeightRequest="56"
-                CornerRadius="28"
-                Padding="0"
                 Margin="0,0,0,16"
                 ZIndex="30"
-                SemanticProperties.Description="Open ROM menu"
+                SemanticProperties.Description="Open menu"
+                SemanticProperties.Hint="Opens the ROM menu at the top of the screen"
                 Clicked="OnCenterClicked" />
 
         <local:RomMenuView x:Name="RomMenu"

@@ -21,6 +21,7 @@ namespace SmartBoyDumperMAUI
         private CancellationTokenSource? _cts;
         private readonly GameboyDrawable _drawable;
         private readonly SemaphoreSlim _saveStateOperationLock = new(1, 1);
+        private bool _isLeaving;
 
         public EmulatorPage(string romPath)
         {
@@ -34,6 +35,7 @@ namespace SmartBoyDumperMAUI
             RomMenu.EmulatorContext = true;
             RomMenu.RomChosen += OnRomChosen;
             RomMenu.SaveStatesRequested += (_, __) => _ = ShowSaveStatesAsync();
+            RomMenu.MainViewRequested += OnMainViewRequested;
             SaveStateSheet.SaveRequested += (_, slot) => _ = SaveSlotAsync(slot);
             SaveStateSheet.LoadRequested += (_, slot) => _ = LoadSlotAsync(slot);
             SaveStateSheet.CloseRequested += (_, __) => _ = CloseSaveStatesAsync();
@@ -42,6 +44,7 @@ namespace SmartBoyDumperMAUI
         protected override void OnAppearing()
         {
             base.OnAppearing();
+            _isLeaving = false;
             MainActivity.SetImmersiveFullscreen(true);
             Screen.Drawable = _drawable;
             StartEmulator();
@@ -184,6 +187,31 @@ namespace SmartBoyDumperMAUI
             SaveStateSheet.SetContext(null, null);
             _romPath = path;
             StartEmulator();
+        }
+
+        private async void OnMainViewRequested(object? sender, EventArgs e)
+        {
+            if (_isLeaving)
+            {
+                return;
+            }
+
+            _isLeaving = true;
+
+            if (SaveStateSheet.IsOpen && !SaveStateSheet.IsBusy)
+            {
+                await CloseSaveStatesAsync();
+            }
+
+            StopEmulator(releaseDrawable: false);
+            if (Navigation.NavigationStack.Count > 1)
+            {
+                await Navigation.PopAsync();
+            }
+            else
+            {
+                _isLeaving = false;
+            }
         }
 
         private async Task ShowSaveStatesAsync()
