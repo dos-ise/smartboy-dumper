@@ -157,15 +157,23 @@ namespace CoreBoy
         {
             var registers = Cpu.Registers;
 
-            registers.SetAf(0x01b0);
             if (_gbc)
             {
-                registers.A = 0x11;
+                // Post-boot state of the CGB boot ROM.
+                registers.SetAf(0x1180);
+                registers.SetBc(0x0000);
+                registers.SetDe(0xff56);
+                registers.SetHl(0x000d);
+            }
+            else
+            {
+                // Post-boot state of the DMG boot ROM.
+                registers.SetAf(0x01b0);
+                registers.SetBc(0x0013);
+                registers.SetDe(0x00d8);
+                registers.SetHl(0x014d);
             }
 
-            registers.SetBc(0x0013);
-            registers.SetDe(0x00d8);
-            registers.SetHl(0x014d);
             registers.SP = 0xfffe;
             registers.PC = 0x0100;
         }
