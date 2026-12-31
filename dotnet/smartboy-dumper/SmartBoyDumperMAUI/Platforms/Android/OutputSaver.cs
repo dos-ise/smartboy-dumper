@@ -12,6 +12,16 @@ namespace SmartBoyDumperMAUI.Platforms.Android
     {
         private static readonly string[] RomExtensions = { ".gb", ".gbc", ".bin" };
 
+        /// <summary>Unterordner in Downloads, den die App ohne Berechtigungen über MediaStore beschreibt.</summary>
+        public const string DefaultFolderName = "SmartBoyDumper";
+
+        private static readonly string DownloadsDirectory =
+            global::Android.OS.Environment.DirectoryDownloads!.TrimEnd('/');
+
+        public static string DefaultRelativePath => DownloadsDirectory + "/" + DefaultFolderName;
+
+        public static string DefaultDisplayPath => $"Download/{DefaultFolderName}";
+
         private static byte[] GetHash(Stream stream) => SHA256.HashData(stream);
 
         private static bool IsRom(string fileName) =>
@@ -23,7 +33,7 @@ namespace SmartBoyDumperMAUI.Platforms.Android
             return input != null && CryptographicOperations.FixedTimeEquals(sourceHash, GetHash(input));
         }
 
-        /// <summary>Speichert dialogfrei im öffentlichen Downloads-Ordner (Standardverhalten).</summary>
+        /// <summary>Speichert dialogfrei in Download/SmartBoyDumper (Standardverhalten).</summary>
         public static (string DisplayPath, global::Android.Net.Uri Uri) SaveToDownloads(
             Context context, string sourcePath, string mimeType = "application/octet-stream")
         {
@@ -54,13 +64,12 @@ namespace SmartBoyDumperMAUI.Platforms.Android
                     {
                         var existingName = cursor.GetString(nameColumn);
                         var existingDirectory = cursor.GetString(relativePathColumn)?.TrimEnd('/');
-                        var downloadsDirectory = global::Android.OS.Environment.DirectoryDownloads.TrimEnd('/');
-                        if (!IsRom(existingName) || existingDirectory != downloadsDirectory)
+                        if (!IsRom(existingName) || existingDirectory != DefaultRelativePath)
                             continue;
 
                         var existingUri = ContentUris.WithAppendedId(downloadsCollection, cursor.GetLong(idColumn));
                         if (HasSameContent(context, existingUri, sourceHash!))
-                            return ($"Downloads/{existingName}", existingUri);
+                            return ($"{DefaultDisplayPath}/{existingName}", existingUri);
                     }
                 }
             }
@@ -68,11 +77,11 @@ namespace SmartBoyDumperMAUI.Platforms.Android
             var values = new ContentValues();
             values.Put(MediaStore.MediaColumns.DisplayName, fileName);
             values.Put(MediaStore.MediaColumns.MimeType, mimeType);
-            values.Put(MediaStore.MediaColumns.RelativePath, global::Android.OS.Environment.DirectoryDownloads);
+            values.Put(MediaStore.MediaColumns.RelativePath, DefaultRelativePath);
 
             var collection = MediaStore.Downloads.GetContentUri(MediaStore.VolumeExternal)!;
             var itemUri = resolver.Insert(collection, values)
-                ?? throw new IOException("Could not create entry in Downloads.");
+                ?? throw new IOException($"Could not create entry in {DefaultDisplayPath}.");
 
             using (var output = resolver.OpenOutputStream(itemUri))
             using (var input = File.OpenRead(sourcePath))
@@ -80,7 +89,7 @@ namespace SmartBoyDumperMAUI.Platforms.Android
                 input.CopyTo(output!);
             }
 
-            return ($"Downloads/{fileName}", itemUri);
+            return ($"{DefaultDisplayPath}/{fileName}", itemUri);
         }
 
         /// <summary>Speichert in einem vom Nutzer gewählten, persistenten Ordner (SAF).</summary>

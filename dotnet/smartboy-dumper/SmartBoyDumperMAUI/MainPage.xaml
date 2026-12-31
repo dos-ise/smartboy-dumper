@@ -64,7 +64,7 @@
             </VerticalStackLayout>
 
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
-                <Label x:Name="OutputFolderLabel" Text="Saving to: Downloads"
+                <Label x:Name="OutputFolderLabel" Text="Saving to: Download/SmartBoyDumper"
                        FontSize="12" TextColor="{StaticResource TextSecondary}"
                        VerticalOptions="Center" />
                 <Button Grid.Column="1" Text="Change" FontSize="12"
@@ -106,7 +106,7 @@
                                TextColor="{StaticResource TextSecondary}"
                                LineBreakMode="MiddleTruncation" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                            <Button x:Name="SaveAsButton" Text="Save to Downloads"
+                            <Button x:Name="SaveAsButton" Text="Save to Download/SmartBoyDumper"
                                     Style="{StaticResource SecondaryButtonStyle}"
                                     Clicked="SaveAsButton_Clicked" />
                             <Button x:Name="ShareButton" Grid.Column="1" Text="Share"

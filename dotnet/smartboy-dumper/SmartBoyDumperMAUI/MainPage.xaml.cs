@@ -109,7 +109,7 @@ namespace SmartBoyDumperMAUI
             }
             else
             {
-                OutputFolderLabel.Text = "Saving to: Downloads";
+                OutputFolderLabel.Text = $"Saving to: {OutputSaver.DefaultDisplayPath}";
             }
         }
 
@@ -240,7 +240,7 @@ namespace SmartBoyDumperMAUI
                     ActionButton.Text = "Cancel";
                     ActionButton.BackgroundColor = Colors.Gray;
                     SaveAsButton.IsEnabled = true;      // <- neu
-                    SaveAsButton.Text = "Save to Downloads";  // <- neu
+                    SaveAsButton.Text = $"Save to {OutputSaver.DefaultDisplayPath}";  // <- neu
                     break;
 
                 case UiState.WaitingForCartridge:
@@ -322,7 +322,7 @@ namespace SmartBoyDumperMAUI
             ShareButton.IsEnabled = false;
             ShareButton.Text = "Share";
             SaveAsButton.IsEnabled = true;
-            SaveAsButton.Text = "Save to Downloads";
+            SaveAsButton.Text = $"Save to {OutputSaver.DefaultDisplayPath}";
             PlayButton.IsVisible = false;
         }
 
