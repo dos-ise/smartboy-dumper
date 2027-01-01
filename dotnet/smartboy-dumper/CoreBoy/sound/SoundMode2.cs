@@ -3,7 +3,7 @@ using System;
 namespace CoreBoy.sound
 {
 
-    public class SoundMode2 : SoundModeBase
+    public sealed class SoundMode2 : SoundModeBase
     {
         private int _freqDivider;
         private int _lastOutput;
@@ -42,6 +42,7 @@ namespace CoreBoy.sound
 
         public override void Start()
         {
+            LazyTicks = 0;
             _i = 0;
             if (Gbc)
             {
@@ -50,6 +51,25 @@ namespace CoreBoy.sound
 
             Length.Start();
             _volumeEnvelope.Start();
+        }
+
+        public override bool IsActive => base.IsActive || Length.IsActive || _volumeEnvelope.IsRunning;
+
+        internal override void Sync()
+        {
+            if (LazyTicks == 0)
+            {
+                return;
+            }
+
+            var ticks = LazyTicks;
+            LazyTicks = 0;
+            _volumeEnvelope.Tick(ticks);
+            Length.Tick(ticks);
+            if (Length.Enabled && ChannelEnabled && Length.Length == 0)
+            {
+                ChannelEnabled = false;
+            }
         }
 
 
@@ -64,10 +84,8 @@ namespace CoreBoy.sound
         public override int Tick()
         {
             _volumeEnvelope.Tick();
-
-            var e = UpdateLength();
-            e = DacEnabled && e;
-            if (!e)
+            UpdateLength();
+            if (!DacEnabled || !ChannelEnabled)
             {
                 return 0;
             }
@@ -76,10 +94,10 @@ namespace CoreBoy.sound
             {
                 ResetFreqDivider();
                 _lastOutput = ((GetDuty() & (1 << _i)) >> _i);
-                _i = (_i + 1) % 8;
+                _i = (_i + 1) & 7;
             }
 
-            return _lastOutput * _volumeEnvelope.GetVolume();
+            return _lastOutput * _volumeEnvelope.CurrentVolume;
         }
 
         protected override void SetNr1(int value)
@@ -98,7 +116,7 @@ namespace CoreBoy.sound
 
         private int GetDuty()
         {
-            var i = GetNr1() >> 6;
+            var i = Nr1 >> 6;
             return i switch
             {
                 0 => 0b00000001,

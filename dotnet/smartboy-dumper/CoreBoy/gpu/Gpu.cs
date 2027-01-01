@@ -35,7 +35,6 @@ namespace CoreBoy.gpu
         private int _lcdEnabledDelay;
         private int _ticksInLine;
         private Mode _mode;
-        private IGpuPhase _phase;
 
         public Gpu(IDisplay display, InterruptManager interruptManager, Dma dma, Ram oamRam, bool gbc)
         {
@@ -59,7 +58,7 @@ namespace CoreBoy.gpu
             _vBlankPhase = new VBlankPhase();
 
             _mode = Mode.OamSearch;
-            _phase = _oamSearchPhase.Start();
+            _oamSearchPhase.Start();
 
             _display = display;
         }
@@ -106,7 +105,7 @@ namespace CoreBoy.gpu
 
         private IAddressSpace GetVideoRam()
         {
-            if (_gbc && (_r.Get(GpuRegister.Vbk) & 1) == 1)
+            if (_gbc && (_r.GetFast(GpuRegister.Vbk) & 1) == 1)
             {
                 return _videoRam1;
             }
@@ -237,12 +236,29 @@ namespace CoreBoy.gpu
 
             var oldMode = _mode;
             _ticksInLine++;
-            if (_phase.Tick())
+            bool phaseContinues;
+            switch (_mode)
+            {
+                case Mode.HBlank:
+                    phaseContinues = _hBlankPhase.Tick();
+                    break;
+                case Mode.VBlank:
+                    phaseContinues = _vBlankPhase.Tick();
+                    break;
+                case Mode.OamSearch:
+                    phaseContinues = _oamSearchPhase.Tick();
+                    break;
+                default:
+                    phaseContinues = _pixelTransferPhase.Tick();
+                    break;
+            }
+
+            if (phaseContinues)
             {
                 // switch line 153 to 0
-                if (_ticksInLine == 4 && _mode == Mode.VBlank && _r.Get(GpuRegister.Ly) == 153)
+                if (_ticksInLine == 4 && _mode == Mode.VBlank && _r.GetFast(GpuRegister.Ly) == 153)
                 {
-                    _r.Put(GpuRegister.Ly, 0);
+                    _r.PutFast(GpuRegister.Ly, 0);
                     RequestLycEqualsLyInterrupt();
                 }
             }
@@ -252,28 +268,28 @@ namespace CoreBoy.gpu
                 {
                     case Mode.OamSearch:
                         _mode = Mode.PixelTransfer;
-                        _phase = _pixelTransferPhase.Start(_oamSearchPhase.GetSprites(), _oamSearchPhase.GetSpriteCount());
+                        _pixelTransferPhase.Start(_oamSearchPhase.GetSprites(), _oamSearchPhase.GetSpriteCount());
                         break;
 
                     case Mode.PixelTransfer:
                         _mode = Mode.HBlank;
-                        _phase = _hBlankPhase.Start(_ticksInLine);
+                        _hBlankPhase.Start(_ticksInLine);
                         RequestLcdcInterrupt(3);
                         break;
 
                     case Mode.HBlank:
                         _ticksInLine = 0;
-                        if (_r.PreIncrement(GpuRegister.Ly) == 144)
+                        if (_r.PreIncrementFast(GpuRegister.Ly) == 144)
                         {
                             _mode = Mode.VBlank;
-                            _phase = _vBlankPhase.Start();
+                            _vBlankPhase.Start();
                             _interruptManager.RequestInterrupt(InterruptManager.InterruptType.VBlank);
                             RequestLcdcInterrupt(4);
                         }
                         else
                         {
                             _mode = Mode.OamSearch;
-                            _phase = _oamSearchPhase.Start();
+                            _oamSearchPhase.Start();
                         }
 
                         RequestLcdcInterrupt(5);
@@ -282,16 +298,16 @@ namespace CoreBoy.gpu
 
                     case Mode.VBlank:
                         _ticksInLine = 0;
-                        if (_r.PreIncrement(GpuRegister.Ly) == 1)
+                        if (_r.PreIncrementFast(GpuRegister.Ly) == 1)
                         {
                             _mode = Mode.OamSearch;
-                            _r.Put(GpuRegister.Ly, 0);
-                            _phase = _oamSearchPhase.Start();
+                            _r.PutFast(GpuRegister.Ly, 0);
+                            _oamSearchPhase.Start();
                             RequestLcdcInterrupt(5);
                         }
                         else
                         {
-                            _phase = _vBlankPhase.Start();
+                            _vBlankPhase.Start();
                         }
 
                         RequestLycEqualsLyInterrupt();
@@ -314,7 +330,7 @@ namespace CoreBoy.gpu
 
         private void RequestLcdcInterrupt(int statBit)
         {
-            if ((_r.Get(GpuRegister.Stat) & (1 << statBit)) != 0)
+            if ((_r.GetFast(GpuRegister.Stat) & (1 << statBit)) != 0)
             {
                 _interruptManager.RequestInterrupt(InterruptManager.InterruptType.Lcdc);
             }
@@ -322,7 +338,7 @@ namespace CoreBoy.gpu
 
         private void RequestLycEqualsLyInterrupt()
         {
-            if (_r.Get(GpuRegister.Lyc) == _r.Get(GpuRegister.Ly))
+            if (_r.GetFast(GpuRegister.Lyc) == _r.GetFast(GpuRegister.Ly))
             {
                 RequestLcdcInterrupt(6);
             }
@@ -330,13 +346,13 @@ namespace CoreBoy.gpu
 
         private int GetStat()
         {
-            return _r.Get(GpuRegister.Stat) | (int) _mode |
-                   (_r.Get(GpuRegister.Lyc) == _r.Get(GpuRegister.Ly) ? (1 << 2) : 0) | 0x80;
+            return _r.GetFast(GpuRegister.Stat) | (int) _mode |
+                   (_r.GetFast(GpuRegister.Lyc) == _r.GetFast(GpuRegister.Ly) ? (1 << 2) : 0) | 0x80;
         }
 
         private void SetStat(int value)
         {
-            _r.Put(GpuRegister.Stat, value & 0b11111000); // last three bits are read-only
+            _r.PutFast(GpuRegister.Stat, value & 0b11111000); // last three bits are read-only
         }
 
         private void SetLcdc(int value)
@@ -354,9 +370,9 @@ namespace CoreBoy.gpu
 
         private void DisableLcd()
         {
-            _r.Put(GpuRegister.Ly, 0);
+            _r.PutFast(GpuRegister.Ly, 0);
             _ticksInLine = 0;
-            _phase = _hBlankPhase.Start(250);
+            _hBlankPhase.Start(250);
             _mode = Mode.HBlank;
             _lcdEnabled = false;
             _lcdEnabledDelay = -1;
@@ -418,21 +434,6 @@ namespace CoreBoy.gpu
             _hBlankPhase.LoadState(reader);
             _vBlankPhase.LoadState(reader);
             reader.EnsureEnd();
-            switch (_mode)
-            {
-                case Mode.HBlank:
-                    _phase = _hBlankPhase;
-                    break;
-                case Mode.VBlank:
-                    _phase = _vBlankPhase;
-                    break;
-                case Mode.OamSearch:
-                    _phase = _oamSearchPhase;
-                    break;
-                default:
-                    _phase = _pixelTransferPhase;
-                    break;
-            }
 
             _display.Enabled = _lcdEnabled;
         }

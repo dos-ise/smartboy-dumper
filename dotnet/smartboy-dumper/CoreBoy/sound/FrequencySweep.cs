@@ -1,6 +1,6 @@
 namespace CoreBoy.sound
 {
-    public class FrequencySweep
+    public sealed class FrequencySweep
     {
         private static readonly int Divider = Gameboy.TicksPerSec / 128;
 
@@ -67,9 +67,7 @@ namespace CoreBoy.sound
 
         public void Tick()
         {
-            _i++;
-
-            if (_i != Divider) return;
+            if (++_i != Divider) return;
 
             _i = 0;
 
@@ -92,6 +90,40 @@ namespace CoreBoy.sound
             _nr14 = (_shadowFreq & 0x700) >> 8;
 
             Calculate();
+        }
+
+        public bool IsActive => _counterEnabled;
+
+        public void Tick(long ticks)
+        {
+            var total = _i + ticks;
+            var wraps = total / Divider;
+            _i = (int)(total % Divider);
+            if (!_counterEnabled)
+            {
+                return;
+            }
+
+            for (var w = 0L; w < wraps; w++)
+            {
+                _timer--;
+
+                if (_timer != 0) continue;
+
+                _timer = _period == 0 ? 8 : _period;
+
+                if (_period == 0) continue;
+
+                var newFreq = Calculate();
+
+                if (_overflow || _shift == 0) continue;
+
+                _shadowFreq = newFreq;
+                _nr13 = _shadowFreq & 0xff;
+                _nr14 = (_shadowFreq & 0x700) >> 8;
+
+                Calculate();
+            }
         }
 
         private int Calculate()

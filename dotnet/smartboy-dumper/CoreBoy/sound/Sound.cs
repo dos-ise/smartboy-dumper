@@ -3,7 +3,7 @@ using CoreBoy.memory;
 
 namespace CoreBoy.sound
 {
-    public class Sound : IAddressSpace
+    public sealed class Sound : IAddressSpace
     {
         private static readonly int[] Masks = {
             0x80, 0x3f, 0x00, 0xff, 0xbf,
@@ -19,10 +19,10 @@ namespace CoreBoy.sound
         private readonly SoundModeBase[] _allModes = new SoundModeBase[4];
         private readonly Ram _ram = new Ram(0xff24, 0x03);
         private readonly ISoundOutput _output;
-        private readonly SoundModeBase _channel1;
-        private readonly SoundModeBase _channel2;
-        private readonly SoundModeBase _channel3;
-        private readonly SoundModeBase _channel4;
+        private readonly SoundMode1 _channel1;
+        private readonly SoundMode2 _channel2;
+        private readonly SoundMode3 _channel3;
+        private readonly SoundMode4 _channel4;
         private readonly bool[] _overridenEnabled = {true, true, true, true};
         private readonly int[] _lastChannels = new int[4];
         private long _sampleAccumulator;
@@ -56,10 +56,10 @@ namespace CoreBoy.sound
                 return;
             }
 
-            var channel1 = _channel1.Tick();
-            var channel2 = _channel2.Tick();
-            var channel3 = _channel3.Tick();
-            var channel4 = _channel4.Tick();
+            var channel1 = _channel1.IsActive ? _channel1.Tick() : _channel1.SkipTick();
+            var channel2 = _channel2.IsActive ? _channel2.Tick() : _channel2.SkipTick();
+            var channel3 = _channel3.IsActive ? _channel3.Tick() : _channel3.SkipTick();
+            var channel4 = _channel4.IsActive ? _channel4.Tick() : _channel4.SkipTick();
 
             if (channel1 != _lastChannels[0] || channel2 != _lastChannels[1] ||
                 channel3 != _lastChannels[2] || channel4 != _lastChannels[3])
@@ -73,7 +73,7 @@ namespace CoreBoy.sound
 
             if (_mixerDirty)
             {
-                MixChannels();
+                MixChannels(channel1, channel2, channel3, channel4, out _mixedLeft, out _mixedRight);
                 _mixerDirty = false;
             }
 
@@ -93,42 +93,42 @@ namespace CoreBoy.sound
             _sampleCount = 0;
         }
 
-        private void MixChannels()
+        private void MixChannels(int c1, int c2, int c3, int c4, out int mixedLeft, out int mixedRight)
         {
             var selection = _ram.GetByte(0xff25);
             var left = 0;
             var right = 0;
             if (_overridenEnabled[0])
             {
-                var analog = _channel1.IsDacEnabled() ? 15 - 2 * _lastChannels[0] : 0;
+                var analog = _channel1.IsDacEnabled() ? 15 - 2 * c1 : 0;
                 if ((selection & 0x10) != 0) left += analog;
                 if ((selection & 0x01) != 0) right += analog;
             }
 
             if (_overridenEnabled[1])
             {
-                var analog = _channel2.IsDacEnabled() ? 15 - 2 * _lastChannels[1] : 0;
+                var analog = _channel2.IsDacEnabled() ? 15 - 2 * c2 : 0;
                 if ((selection & 0x20) != 0) left += analog;
                 if ((selection & 0x02) != 0) right += analog;
             }
 
             if (_overridenEnabled[2])
             {
-                var analog = _channel3.IsDacEnabled() ? 15 - 2 * _lastChannels[2] : 0;
+                var analog = _channel3.IsDacEnabled() ? 15 - 2 * c3 : 0;
                 if ((selection & 0x40) != 0) left += analog;
                 if ((selection & 0x04) != 0) right += analog;
             }
 
             if (_overridenEnabled[3])
             {
-                var analog = _channel4.IsDacEnabled() ? 15 - 2 * _lastChannels[3] : 0;
+                var analog = _channel4.IsDacEnabled() ? 15 - 2 * c4 : 0;
                 if ((selection & 0x80) != 0) left += analog;
                 if ((selection & 0x08) != 0) right += analog;
             }
 
             var volumes = _ram.GetByte(0xff24);
-            _mixedLeft = left * (((volumes >> 4) & 0b111) + 1);
-            _mixedRight = right * ((volumes & 0b111) + 1);
+            mixedLeft = left * (((volumes >> 4) & 0b111) + 1);
+            mixedRight = right * ((volumes & 0b111) + 1);
         }
 
         private void EmitSample(int left, int right)

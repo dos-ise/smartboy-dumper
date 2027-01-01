@@ -47,11 +47,11 @@ namespace CoreBoy.gpu.phase
             _x = 0;
             _window = false;
 
-            _scx = _r.Get(GpuRegister.Scx);
-            _scy = _r.Get(GpuRegister.Scy);
-            _ly = _r.Get(GpuRegister.Ly);
-            _wy = _r.Get(GpuRegister.Wy);
-            _wx = _r.Get(GpuRegister.Wx);
+            _scx = _r.GetFast(GpuRegister.Scx);
+            _scy = _r.GetFast(GpuRegister.Scy);
+            _ly = _r.GetFast(GpuRegister.Ly);
+            _wy = _r.GetFast(GpuRegister.Wy);
+            _wx = _r.GetFast(GpuRegister.Wx);
             _scxMod8 = _scx & 7;
 
             _bgEnabled = _lcdc.IsBgAndWindowDisplay();
@@ -113,13 +113,14 @@ namespace CoreBoy.gpu.phase
                         continue;
                     }
 
-                    if (_x == 0 && s.GetX() < 8)
+                    var sx = s.GetX();
+                    if (_x == 0 && sx < 8)
                     {
-                        _fetcher.AddSprite(s, 8 - s.GetX(), i);
+                        _fetcher.AddSprite(s, 8 - sx, i);
                         spriteAdded = true;
                         s.Consumed = true;
                     }
-                    else if (s.GetX() - 8 == _x)
+                    else if (sx - 8 == _x)
                     {
                         _fetcher.AddSprite(s, 0, i);
                         spriteAdded = true;

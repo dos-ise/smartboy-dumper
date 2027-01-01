@@ -45,6 +45,12 @@ namespace SmartBoyDumperMAUI
         private int _readyIndex = -1;
         private int _drawIndex = -1;
 
+        // Statisches Gehaeuse wird nur bei Groessenaenderung neu gerendert.
+        private Bitmap? _chromeBitmap;
+        private Canvas? _chromeCanvas;
+        private int _chromeWidth = -1;
+        private int _chromeHeight = -1;
+
         public void SetPixels(int[] pixels)
         {
             lock (_sync)
@@ -89,8 +95,6 @@ namespace SmartBoyDumperMAUI
         {
             lock (_sync)
             {
-                canvas.Antialias = true;
-
                 if (_readyIndex >= 0)
                 {
                     _drawIndex = _readyIndex;
@@ -99,13 +103,10 @@ namespace SmartBoyDumperMAUI
 
                 var layout = ComputeLayout(dirtyRect);
 
-                // Gehaeuse, Linse, Beschriftung und Lautsprecher auch ohne
-                // fertigen Frame zeichnen, damit kein leerer Screen aufblitzt.
-                DrawCasing(canvas, dirtyRect, layout);
-                DrawLens(canvas, layout);
-                DrawLcdBacking(canvas, layout);
-                DrawWordmark(canvas, layout);
-                DrawSpeakerSlots(canvas, dirtyRect, layout);
+                if (!DrawChrome(canvas, dirtyRect, layout))
+                {
+                    return;
+                }
 
                 if (_drawIndex < 0)
                 {
@@ -118,13 +119,6 @@ namespace SmartBoyDumperMAUI
                     return;
                 }
 
-                var imgWidth = image.Width;
-                var imgHeight = image.Height;
-                if (imgWidth <= 0 || imgHeight <= 0)
-                {
-                    return;
-                }
-
                 // Spielfeld so gross wie moeglich im LCD-Ausschnitt,
                 // zentriert, ohne das Seitenverhaeltnis zu verzerren.
                 var aperture = layout.Aperture;
@@ -133,6 +127,8 @@ namespace SmartBoyDumperMAUI
                     return;
                 }
 
+                var imgWidth = image.Width;
+                var imgHeight = image.Height;
                 var scale = Math.Min(aperture.Width / imgWidth, aperture.Height / imgHeight);
                 var drawWidth = imgWidth * scale;
                 var drawHeight = imgHeight * scale;
@@ -141,6 +137,53 @@ namespace SmartBoyDumperMAUI
 
                 canvas.DrawImage(image, x, y, drawWidth, drawHeight);
             }
+        }
+
+        // Zeichnet das statische Gehaeuse in einen Bitmap-Cache und blittet es
+        // in jedes Frame; nur die Groessenaenderung loest ein Neu-Rendern aus.
+        private bool DrawChrome(ICanvas canvas, RectF dirtyRect, in Layout layout)
+        {
+            if (canvas is not PlatformCanvas platformCanvas || platformCanvas.Canvas == null)
+            {
+                canvas.Antialias = true;
+                DrawCasing(canvas, dirtyRect, layout);
+                DrawLens(canvas, layout);
+                DrawLcdBacking(canvas, layout);
+                DrawWordmark(canvas, layout);
+                DrawSpeakerSlots(canvas, dirtyRect, layout);
+                return true;
+            }
+
+            var density = platformCanvas.Canvas.Density;
+            var pixelWidth = Math.Max(1, (int)MathF.Round(dirtyRect.Width * density));
+            var pixelHeight = Math.Max(1, (int)MathF.Round(dirtyRect.Height * density));
+
+            if (_chromeBitmap == null || _chromeWidth != pixelWidth || _chromeHeight != pixelHeight)
+            {
+                _chromeBitmap?.Dispose();
+                _chromeCanvas?.Dispose();
+                _chromeBitmap = Bitmap.CreateBitmap(pixelWidth, pixelHeight, Bitmap.Config.Argb8888!);
+                _chromeCanvas = new Canvas(_chromeBitmap);
+                _chromeWidth = pixelWidth;
+                _chromeHeight = pixelHeight;
+
+                using var renderCanvas = new PlatformCanvas(Android.App.Application.Context)
+                {
+                    Canvas = _chromeCanvas,
+                    Antialias = true
+                };
+                renderCanvas.SaveState();
+                renderCanvas.Scale(pixelWidth / dirtyRect.Width, pixelHeight / dirtyRect.Height);
+                DrawCasing(renderCanvas, dirtyRect, layout);
+                DrawLens(renderCanvas, layout);
+                DrawLcdBacking(renderCanvas, layout);
+                DrawWordmark(renderCanvas, layout);
+                DrawSpeakerSlots(renderCanvas, dirtyRect, layout);
+                renderCanvas.RestoreState();
+            }
+
+            platformCanvas.Canvas.DrawBitmap(_chromeBitmap, dirtyRect.Left * density, dirtyRect.Top * density, null);
+            return true;
         }
 
         private readonly record struct Layout(
@@ -378,6 +421,12 @@ namespace SmartBoyDumperMAUI
                 _writeIndex = 0;
                 _readyIndex = -1;
                 _drawIndex = -1;
+                _chromeCanvas?.Dispose();
+                _chromeCanvas = null;
+                _chromeBitmap?.Dispose();
+                _chromeBitmap = null;
+                _chromeWidth = -1;
+                _chromeHeight = -1;
             }
         }
     }
