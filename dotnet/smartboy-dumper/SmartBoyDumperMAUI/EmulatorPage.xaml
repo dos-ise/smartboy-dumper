@@ -85,7 +85,7 @@
         <!-- On-Screen-Steuerung als Fallback, falls die physischen
              SmartBoy-Tasten nicht funktionieren; angeordnet wie beim
              Original: Kreuz-Steuerkreuz links, A/B schräg rechts. -->
-        <VerticalStackLayout Grid.Row="1" Spacing="14" Padding="16,4,16,80">
+        <VerticalStackLayout Grid.Row="1" Spacing="14" Padding="16,36,16,80">
 
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                 <!-- D-Pad -->
