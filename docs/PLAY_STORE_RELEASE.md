@@ -15,8 +15,8 @@ The app version lives in exactly one place:
 `dotnet/smartboy-dumper/SmartBoyDumperMAUI/SmartBoyDumperMAUI.csproj`
 
 ```xml
-<ApplicationDisplayVersion>1.0.6</ApplicationDisplayVersion>
-<ApplicationVersion>7</ApplicationVersion>
+<ApplicationDisplayVersion>1.0.8</ApplicationDisplayVersion>
+<ApplicationVersion>9</ApplicationVersion>
 ```
 
 | Property                     | Meaning in Play | Rule                                            |
@@ -33,6 +33,7 @@ bump is mandatory even for a "same version" re-release.
 | ----------- | ----------- | -------------------------------------------------- |
 | 1.0.5       | 6           | last store state before 1.0.6                      |
 | 1.0.6       | 7           | ROM menu on main page, first signed with upload key |
+| 1.0.8       | 9           | Emulator improvements (Mooneye test suite fixes)    |
 
 ---
 
@@ -150,7 +151,7 @@ Expected for the current release:
 ```
 Bundle : com.dossoft.smartboydumpermaui-Signed.aab
 Package: com.dossoft.smartboydumpermaui
-Version: 1.0.6 (versionCode 7)
+Version: 1.0.8 (versionCode 9)
 Track  : internal [completed]
 
 Dry run - no changes were sent to Google Play.
