@@ -67,6 +67,7 @@ namespace CoreBoy.serial
                     _sb = 0;
                 }
 
+                _sc &= 0x7f;
                 _interruptManager.RequestInterrupt(InterruptManager.InterruptType.Serial);
             }
         }

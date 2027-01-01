@@ -193,7 +193,14 @@ public static class MooneyeTestRunner
 
                 if (values.All(value => value == 0x42))
                 {
-                    return new MooneyeResult(MooneyeResultKind.Fail, tick + 1,
+                    var failTick = tick + 1;
+                    // Keep running briefly so the failure path can emit its serial diagnostics.
+                    for (var drain = 0; drain < 100_000; drain++)
+                    {
+                        gameboy.Tick();
+                    }
+
+                    return new MooneyeResult(MooneyeResultKind.Fail, failTick,
                         values[0], values[1], values[2], values[3], values[4], values[5],
                         Serial: FormatSerial(serial));
                 }
