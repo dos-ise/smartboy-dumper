@@ -27,14 +27,16 @@ public sealed record MooneyeResult(
     int H,
     int L,
     string? Error = null,
-    string? Serial = null)
+    string? Serial = null,
+    string? Screen = null)
 {
     public bool Passed => Kind == MooneyeResultKind.Pass;
 
     public override string ToString() =>
         $"{Kind} after {Ticks} ticks (B={B}, C={C}, D={D}, E={E}, H={H}, L={L})" +
         (Error is null ? string.Empty : $": {Error}") +
-        (string.IsNullOrEmpty(Serial) ? string.Empty : $"; serial={Serial}");
+        (string.IsNullOrEmpty(Serial) ? string.Empty : $"; serial={Serial}") +
+        (string.IsNullOrEmpty(Screen) ? string.Empty : $"{Environment.NewLine}--- screen ---{Environment.NewLine}{Screen}");
 }
 
 internal sealed class RecordingSerialEndpoint : SerialEndpoint
@@ -148,6 +150,30 @@ public static class MooneyeTestRunner
         return $"{Convert.ToHexString(bytes)} (\"{printable}\")";
     }
 
+    private static string DumpScreen(Gameboy gameboy)
+    {
+        // Mooneye prints failure text into the 0x9800 tilemap, one ASCII code per tile.
+        var lines = new List<string>();
+        for (var row = 0; row < 18; row++)
+        {
+            var chars = new char[32];
+            for (var col = 0; col < 32; col++)
+            {
+                var tile = gameboy.Mmu.GetByte(0x9800 + row * 32 + col);
+                chars[col] = tile is >= 0x20 and < 0x7f ? (char)tile : ' ';
+            }
+
+            lines.Add(new string(chars).TrimEnd());
+        }
+
+        while (lines.Count > 0 && lines[^1].Length == 0)
+        {
+            lines.RemoveAt(lines.Count - 1);
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
     public static MooneyeResult Run(MooneyeRom rom)
     {
         var directory = Path.Combine(Path.GetTempPath(), "coreboy-mooneye", Guid.NewGuid().ToString("N"));
@@ -202,7 +228,7 @@ public static class MooneyeTestRunner
 
                     return new MooneyeResult(MooneyeResultKind.Fail, failTick,
                         values[0], values[1], values[2], values[3], values[4], values[5],
-                        Serial: FormatSerial(serial));
+                        Serial: FormatSerial(serial), Screen: DumpScreen(gameboy));
                 }
             }
 
