@@ -65,13 +65,14 @@ namespace CoreBoy.memory.cart
             var romBanks = GetRomBanks(rom[0x0148]);
             var ramBanks = GetRamBanks(rom[0x0149]);
             _romBanks = romBanks;
-            _ramBanks = ramBanks;
-            
+
             if (ramBanks == 0 && type.IsRam())
             {
                 // LOG.warn("RAM bank is defined to 0. Overriding to 1.");
                 ramBanks = 1;
             }
+
+            _ramBanks = ramBanks;
             // LOG.debug("ROM banks: {}, RAM banks: {}", romBanks, ramBanks);
 
             IBattery battery = new NullBattery();
@@ -192,6 +193,7 @@ namespace CoreBoy.memory.cart
                 5 => 64,
                 6 => 128,
                 7 => 256,
+                0x08 => 512,
                 0x52 => 72,
                 0x53 => 80,
                 0x54 => 96,
