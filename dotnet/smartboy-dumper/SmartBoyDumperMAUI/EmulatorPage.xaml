@@ -56,13 +56,9 @@
              wird vom Hyperkin SmartBoy physisch verdeckt. -->
         <GraphicsView x:Name="Screen" Grid.Row="0" Grid.RowSpan="2" ZIndex="0" />
 
-        <!-- Status-Overlay; nimmt keinen Platz weg,
-             damit das Spielbild den oberen sichtbaren Bereich füllt. -->
-        <VerticalStackLayout Grid.Row="0" VerticalOptions="Start" HorizontalOptions="End"
-                             Margin="12" Spacing="8">
-            <Label x:Name="StatusLabel" Text="Running" FontSize="11" FontAttributes="Bold"
-                   TextColor="#3A3A3A" HorizontalOptions="End" />
-        </VerticalStackLayout>
+        <!-- Status bleibt unsichtbar, damit das Spielbild sauber wirkt;
+             der Text wird weiterhin vom Code-Behind aktualisiert. -->
+        <Label x:Name="StatusLabel" Text="Running" IsVisible="False" />
 
         <!-- Button unten mittig: beschriftete Pill, öffnet/schließt das
              ROM-Menü oben. Label/Farbe wechselt über RomMenuView. -->

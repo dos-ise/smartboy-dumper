@@ -33,8 +33,10 @@ namespace SmartBoyDumperMAUI
         private static readonly MauiFont WordmarkFont = new MauiFont(string.Empty, 700, FontStyleType.Italic);
         private static readonly MauiFont LabelFont = new MauiFont(string.Empty, 700, FontStyleType.Normal);
 
-        private const float ReferenceWidth = 506f;
-        private const float ReferenceTopHeight = 430f;
+        // Referenzraster mit schmalem Rand, damit das Spielfenster fast die
+        // volle obere Bildschirmhaelfte ausfuellt.
+        private const float ReferenceWidth = 314f;
+        private const float ReferenceTopHeight = 328f;
 
         private readonly object _sync = new object();
         private readonly Bitmap?[] _bitmaps = new Bitmap?[BufferCount];
@@ -152,9 +154,9 @@ namespace SmartBoyDumperMAUI
             public float Y(float referenceY) => OffsetY + referenceY * Scale;
         }
 
-        // Referenzkoordinaten: 506x448 Einheiten grosse DMG-Vorderansicht.
-        // Die obere Haelfte (Linse + Schriftzug) wird in die obere
-        // sichtbare Bildschirmhaelfte skaliert, das Gehaeuse fuellt den Rest.
+        // Referenzkoordinaten: 314x328 Einheiten. Die obere Haelfte
+        // (Linse + Schriftzug) wird in die obere sichtbare Bildschirmhaelfte
+        // skaliert, das Gehaeuse fuellt den Rest.
         private static Layout ComputeLayout(RectF dirtyRect)
         {
             if (dirtyRect.Width <= 0 || dirtyRect.Height <= 0)
@@ -166,18 +168,17 @@ namespace SmartBoyDumperMAUI
             var offsetX = dirtyRect.Left + (dirtyRect.Width - ReferenceWidth * scale) / 2f;
             var offsetY = dirtyRect.Top;
 
-            // Linse: klassische DMG-Position, horizontal zentriert.
+            // Linse: dunkler Rahmen mit schmalem Rand, damit das LCD gross bleibt.
             var lens = new RectF(
-                offsetX + 38f * scale,
-                offsetY + 65f * scale,
-                429f * scale,
-                322f * scale);
+                offsetX + 6f * scale,
+                offsetY + 12f * scale,
+                302f * scale,
+                278f * scale);
 
-            // LCD-Fenster (160x144) sitzt in der Linse; darunter bleibt
-            // Platz fuer das "Smartboy"-Logo.
+            // LCD-Fenster (160x144) nimmt den Grossteil der Linse ein.
             var aperture = new RectF(
-                offsetX + 121f * scale,
-                offsetY + 103f * scale,
+                offsetX + 24f * scale,
+                offsetY + 40f * scale,
                 266f * scale,
                 240f * scale);
 
@@ -198,13 +199,13 @@ namespace SmartBoyDumperMAUI
 
             // Leicht hellerer oberer Gehaeusebereich mit Zierlinien.
             canvas.FillColor = CaseTopColor;
-            canvas.FillRectangle(dirtyRect.Left, dirtyRect.Top, dirtyRect.Width, layout.Y(18f) - dirtyRect.Top);
+            canvas.FillRectangle(dirtyRect.Left, dirtyRect.Top, dirtyRect.Width, layout.Y(12f) - dirtyRect.Top);
 
             canvas.StrokeColor = CaseGrooveColor;
             canvas.StrokeSize = Math.Max(1f, 1.4f * s);
             canvas.StrokeLineCap = LineCap.Round;
-            canvas.DrawLine(layout.X(10f), layout.Y(18f), layout.X(ReferenceWidth - 10f), layout.Y(18f));
-            canvas.DrawLine(layout.X(14f), layout.Y(24f), layout.X(ReferenceWidth - 14f), layout.Y(24f));
+            canvas.DrawLine(layout.X(10f), layout.Y(5f), layout.X(ReferenceWidth - 10f), layout.Y(5f));
+            canvas.DrawLine(layout.X(14f), layout.Y(9f), layout.X(ReferenceWidth - 14f), layout.Y(9f));
         }
 
         private static void DrawLens(ICanvas canvas, in Layout layout)
@@ -229,47 +230,48 @@ namespace SmartBoyDumperMAUI
             canvas.StrokeColor = LensHighlightColor;
             canvas.StrokeSize = Math.Max(1f, 1.4f * s);
             canvas.StrokeLineCap = LineCap.Round;
-            canvas.DrawLine(lens.Left + 14f * s, lens.Top + 6f * s, lens.Right - 14f * s, lens.Top + 6f * s);
+            canvas.DrawLine(lens.Left + 12f * s, lens.Top + 4f * s, lens.Right - 12f * s, lens.Top + 4f * s);
 
             canvas.StrokeColor = LensShadowColor;
             canvas.StrokeSize = Math.Max(1f, 2f * s);
             canvas.DrawRoundedRectangle(lens.X, lens.Y, lens.Width, lens.Height, radius);
 
             // Magenta-/Blaustreifen und "DOT MATRIX WITH STEREO SOUND".
-            var stripeLeft = lens.Left + 20f * s;
-            var stripeRight = lens.Right - 16f * s;
-            var gapLeft = lens.Left + 135f * s;
-            var gapRight = lens.Left + 361f * s;
+            var stripeLeft = lens.Left + 14f * s;
+            var stripeRight = lens.Right - 14f * s;
+            var center = lens.Center.X;
+            var gapLeft = center - 62f * s;
+            var gapRight = center + 62f * s;
 
             canvas.FillColor = StripeMagentaColor;
-            canvas.FillRectangle(stripeLeft, lens.Top + 12f * s, gapLeft - stripeLeft, 4f * s);
-            canvas.FillRectangle(gapRight, lens.Top + 12f * s, stripeRight - gapRight, 4f * s);
+            canvas.FillRectangle(stripeLeft, lens.Top + 8f * s, gapLeft - stripeLeft, 3.5f * s);
+            canvas.FillRectangle(gapRight, lens.Top + 8f * s, stripeRight - gapRight, 3.5f * s);
 
             canvas.FillColor = StripeBlueColor;
-            canvas.FillRectangle(stripeLeft, lens.Top + 20f * s, gapLeft - stripeLeft, 5f * s);
-            canvas.FillRectangle(gapRight, lens.Top + 20f * s, stripeRight - gapRight, 5f * s);
+            canvas.FillRectangle(stripeLeft, lens.Top + 14.5f * s, gapLeft - stripeLeft, 4f * s);
+            canvas.FillRectangle(gapRight, lens.Top + 14.5f * s, stripeRight - gapRight, 4f * s);
 
             canvas.Font = LabelFont;
-            canvas.FontSize = 7.2f * s;
+            canvas.FontSize = 6f * s;
             canvas.FontColor = LensTextColor;
-            canvas.DrawString("DOT MATRIX WITH STEREO SOUND", (gapLeft + gapRight) / 2f, lens.Top + 21.5f * s, HorizontalAlignment.Center);
+            canvas.DrawString("DOT MATRIX WITH STEREO SOUND", center, lens.Top + 16f * s, HorizontalAlignment.Center);
 
             // Rote Batterie-LED links in der Linse.
-            var ledX = lens.Left + 26f * s;
-            var ledY = lens.Top + 114f * s;
-            var ledSize = 13f * s;
+            var ledX = lens.Left + 4f * s;
+            var ledY = lens.Top + 96f * s;
+            var ledSize = 8f * s;
 
             canvas.FillColor = LensShadowColor;
-            canvas.FillEllipse(ledX - 2f * s, ledY - 2f * s, ledSize + 4f * s, ledSize + 4f * s);
+            canvas.FillEllipse(ledX - 1.5f * s, ledY - 1.5f * s, ledSize + 3f * s, ledSize + 3f * s);
             canvas.FillColor = LedColor;
             canvas.FillEllipse(ledX, ledY, ledSize, ledSize);
             canvas.FillColor = LedHighlightColor;
-            canvas.FillEllipse(ledX + 2.5f * s, ledY + 2f * s, 4.5f * s, 3.6f * s);
+            canvas.FillEllipse(ledX + 1.5f * s, ledY + 1.2f * s, 3f * s, 2.4f * s);
 
             canvas.Font = LabelFont;
-            canvas.FontSize = 5f * s;
+            canvas.FontSize = 3.4f * s;
             canvas.FontColor = LensTextColor;
-            canvas.DrawString("BATTERY", ledX + ledSize / 2f, ledY + ledSize + 10f * s, HorizontalAlignment.Center);
+            canvas.DrawString("BATTERY", ledX + ledSize / 2f, ledY + ledSize + 8f * s, HorizontalAlignment.Center);
         }
 
         private static void DrawLcdBacking(ICanvas canvas, in Layout layout)
@@ -297,8 +299,8 @@ namespace SmartBoyDumperMAUI
 
             var s = layout.Scale;
             var fontSize = 30f * s;
-            var x = layout.X(36f);
-            var y = layout.Y(425f);
+            var x = layout.X(20f);
+            var y = layout.Y(326f);
 
             canvas.Font = WordmarkFont;
             canvas.FontSize = fontSize;
