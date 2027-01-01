@@ -317,6 +317,8 @@ namespace CoreBoy.cpu
                         }
                         else if (_opcode1 == 0x76)
                         {
+                            // EI before HALT must take effect before the CPU enters HALT.
+                            _interruptManager.OnInstructionFinished();
                             if (_interruptManager.IsHaltBug())
                             {
                                 State = State.OPCODE;
@@ -418,7 +420,6 @@ namespace CoreBoy.cpu
                     else
                     {
                         State = State.IRQ_PUSH_1;
-                        _interruptManager.ClearInterrupt(_requestedIrq);
                         _interruptManager.DisableInterrupts(false);
                     }
 
@@ -431,10 +432,37 @@ namespace CoreBoy.cpu
                     break;
 
                 case State.IRQ_PUSH_2:
+                {
+                    // The high byte push may have written to IE (or IF), so the
+                    // pending interrupt set must be re-evaluated before committing
+                    // the dispatch. The low byte push is already too late to cancel.
+                    _interruptFlag = _addressSpace.GetByte(0xff0f);
+                    _interruptEnabled = _addressSpace.GetByte(0xffff);
+                    InterruptManager.InterruptType nextIrq = null;
+                    foreach (var irq in InterruptManager.InterruptType.All)
+                    {
+                        if ((_interruptFlag & _interruptEnabled & (1 << irq.Ordinal)) != 0)
+                        {
+                            nextIrq = irq;
+                            break;
+                        }
+                    }
+
+                    if (nextIrq == null)
+                    {
+                        Registers.PC = 0x0000;
+                        _requestedIrq = null;
+                        State = State.OPCODE;
+                        break;
+                    }
+
+                    _requestedIrq = nextIrq;
+                    _interruptManager.ClearInterrupt(_requestedIrq);
                     Registers.DecrementSp();
                     _addressSpace.SetByte(Registers.SP, Registers.PC & 0x00ff);
                     State = State.IRQ_JUMP;
                     break;
+                }
 
                 case State.IRQ_JUMP:
                     Registers.PC = _requestedIrq.Handler;
