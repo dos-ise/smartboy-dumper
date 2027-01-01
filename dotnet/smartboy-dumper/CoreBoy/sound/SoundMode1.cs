@@ -3,7 +3,7 @@ using System;
 namespace CoreBoy.sound
 {
 
-    public class SoundMode1 : SoundModeBase
+    public sealed class SoundMode1 : SoundModeBase
     {
         private int _freqDivider;
         private int _lastOutput;
@@ -45,6 +45,7 @@ namespace CoreBoy.sound
 
         public override void Start()
         {
+            LazyTicks = 0;
             _i = 0;
             if (Gbc)
             {
@@ -54,6 +55,32 @@ namespace CoreBoy.sound
             Length.Start();
             _frequencySweep.Start();
             _volumeEnvelope.Start();
+        }
+
+        public override bool IsActive => base.IsActive || Length.IsActive || _volumeEnvelope.IsRunning ||
+                                         _frequencySweep.IsActive;
+
+        internal override void Sync()
+        {
+            if (LazyTicks == 0)
+            {
+                return;
+            }
+
+            var ticks = LazyTicks;
+            LazyTicks = 0;
+            _volumeEnvelope.Tick(ticks);
+            Length.Tick(ticks);
+            if (Length.Enabled && ChannelEnabled && Length.Length == 0)
+            {
+                ChannelEnabled = false;
+            }
+
+            _frequencySweep.Tick(ticks);
+            if (ChannelEnabled && !_frequencySweep.IsEnabled())
+            {
+                ChannelEnabled = false;
+            }
         }
 
         protected override void Trigger()
@@ -66,11 +93,9 @@ namespace CoreBoy.sound
         public override int Tick()
         {
             _volumeEnvelope.Tick();
-
-            var e = UpdateLength();
-            e = UpdateSweep() && e;
-            e = DacEnabled && e;
-            if (!e)
+            UpdateLength();
+            UpdateSweep();
+            if (!DacEnabled || !ChannelEnabled)
             {
                 return 0;
             }
@@ -79,10 +104,10 @@ namespace CoreBoy.sound
             {
                 ResetFreqDivider();
                 _lastOutput = ((GetDuty() & (1 << _i)) >> _i);
-                _i = (_i + 1) % 8;
+                _i = (_i + 1) & 7;
             }
 
-            return _lastOutput * _volumeEnvelope.GetVolume();
+            return _lastOutput * _volumeEnvelope.CurrentVolume;
         }
 
         protected override void SetNr0(int value)
@@ -124,12 +149,12 @@ namespace CoreBoy.sound
 
         protected override int GetNr4()
         {
-            return (base.GetNr4() & 0b11111000) | (_frequencySweep.GetNr14() & 0b00000111);
+            return (Nr4 & 0b11111000) | (_frequencySweep.GetNr14() & 0b00000111);
         }
 
         private int GetDuty()
         {
-            switch (GetNr1() >> 6)
+            switch (Nr1 >> 6)
             {
                 case 0:
                     return 0b00000001;
@@ -149,15 +174,13 @@ namespace CoreBoy.sound
             _freqDivider = GetFrequency() * 4;
         }
 
-        protected bool UpdateSweep()
+        private void UpdateSweep()
         {
             _frequencySweep.Tick();
             if (ChannelEnabled && !_frequencySweep.IsEnabled())
             {
                 ChannelEnabled = false;
             }
-
-            return ChannelEnabled;
         }
     }
 

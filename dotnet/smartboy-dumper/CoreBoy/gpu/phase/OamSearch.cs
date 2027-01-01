@@ -2,7 +2,7 @@ using CoreBoy.memory;
 
 namespace CoreBoy.gpu.phase
 {
-    public class OamSearch : IGpuPhase
+    public sealed class OamSearch : IGpuPhase
     {
         private enum State
         {
@@ -75,7 +75,7 @@ namespace CoreBoy.gpu.phase
 
                 case State.ReadingX:
                     _spriteX = _oemRam.GetByte(spriteAddress + 1);
-                    if (_spritePosIndex < _sprites.Length && Between(_spriteY, _registers.Get(GpuRegister.Ly) + 16,
+                    if (_spritePosIndex < _sprites.Length && Between(_spriteY, _registers.GetFast(GpuRegister.Ly) + 16,
                             _spriteY + _lcdc.GetSpriteHeight()))
                     {
                         _sprites[_spritePosIndex++].Set(_spriteX, _spriteY, spriteAddress);
@@ -86,6 +86,56 @@ namespace CoreBoy.gpu.phase
                     break;
             }
 
+            return _i < 40;
+        }
+
+        public bool TickTo(int ticksInLine, int limit)
+        {
+            var remaining = 2 * (40 - _i) - (_state == State.ReadingX ? 1 : 0);
+            if (remaining > ticksInLine)
+            {
+                remaining = ticksInLine;
+            }
+
+            if (remaining <= 0)
+            {
+                return _i < 40;
+            }
+
+            var lineY = _registers.GetFast(GpuRegister.Ly) + 16;
+            var height = _lcdc.GetSpriteHeight();
+            var spriteCount = _sprites.Length;
+            var spritePosIndex = _spritePosIndex;
+            var state = _state;
+            var spriteY = _spriteY;
+            var spriteX = _spriteX;
+            var i = _i;
+            for (var t = 0; t < remaining; t++)
+            {
+                var spriteAddress = 0xfe00 + 4 * i;
+                if (state == State.ReadingY)
+                {
+                    spriteY = _oemRam.GetByte(spriteAddress);
+                    state = State.ReadingX;
+                }
+                else
+                {
+                    spriteX = _oemRam.GetByte(spriteAddress + 1);
+                    if (spritePosIndex < spriteCount && Between(spriteY, lineY, spriteY + height))
+                    {
+                        _sprites[spritePosIndex++].Set(spriteX, spriteY, spriteAddress);
+                    }
+
+                    i++;
+                    state = State.ReadingY;
+                }
+            }
+
+            _spritePosIndex = spritePosIndex;
+            _state = state;
+            _spriteY = spriteY;
+            _spriteX = spriteX;
+            _i = i;
             return _i < 40;
         }
 

@@ -2,7 +2,7 @@ using System;
 
 namespace CoreBoy.sound
 {
-    public class PolynomialCounter
+    public sealed class PolynomialCounter
     {
         private int _i;
         private int _shiftedDivisor;

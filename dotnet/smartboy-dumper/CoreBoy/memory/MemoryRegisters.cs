@@ -8,12 +8,18 @@ namespace CoreBoy.memory
         private readonly Dictionary<int, int> _addressIndex;
         private readonly int[] _values;
         private readonly RegisterType[] _types;
+        private readonly int[] _indexByAddress = new int[0x10000];
 
         public MemoryRegisters(params IRegister[] registers)
         {
             _addressIndex = new Dictionary<int, int>(registers.Length);
             _types = new RegisterType[registers.Length];
             _values = new int[registers.Length];
+            for (var i = 0; i < _indexByAddress.Length; i++)
+            {
+                _indexByAddress[i] = -1;
+            }
+
             for (var i = 0; i < registers.Length; i++)
             {
                 var r = registers[i];
@@ -23,13 +29,19 @@ namespace CoreBoy.memory
                 }
 
                 _addressIndex.Add(r.Address, i);
+                _indexByAddress[r.Address] = i;
                 _types[i] = r.Type;
+                if (r is IIndexedRegister indexed)
+                {
+                    indexed.Index = i;
+                }
             }
         }
 
         private MemoryRegisters(MemoryRegisters original)
         {
             _addressIndex = original._addressIndex;
+            _indexByAddress = original._indexByAddress;
             _types = original._types;
             _values = (int[])original._values.Clone();
         }
@@ -50,21 +62,38 @@ namespace CoreBoy.memory
 
         internal void LoadState(state.StateReader reader) => reader.ReadIntArrayInto(_values, 0, _values.Length);
 
-        public int Get(IRegister reg) => _values[IndexOf(reg)];
-
-        public void Put(IRegister reg, int value) => _values[IndexOf(reg)] = value;
-
-        public MemoryRegisters Freeze() => new MemoryRegisters(this);
-
-        public int PreIncrement(IRegister reg)
+        private int GetIndex(IRegister reg)
         {
-            var index = IndexOf(reg);
+            return reg is IIndexedRegister indexed ? indexed.Index : IndexOf(reg);
+        }
+
+        internal int GetFast(IIndexedRegister reg) => _values[reg.Index];
+
+        internal void PutFast(IIndexedRegister reg, int value) => _values[reg.Index] = value;
+
+        internal int PreIncrementFast(IIndexedRegister reg)
+        {
+            var index = reg.Index;
             var value = _values[index] + 1;
             _values[index] = value;
             return value;
         }
 
-        public bool Accepts(int address) => _addressIndex.ContainsKey(address);
+        public int Get(IRegister reg) => _values[GetIndex(reg)];
+
+        public void Put(IRegister reg, int value) => _values[GetIndex(reg)] = value;
+
+        public MemoryRegisters Freeze() => new MemoryRegisters(this);
+
+        public int PreIncrement(IRegister reg)
+        {
+            var index = GetIndex(reg);
+            var value = _values[index] + 1;
+            _values[index] = value;
+            return value;
+        }
+
+        public bool Accepts(int address) => _indexByAddress[address] >= 0;
 
         public void SetByte(int address, int value)
         {
