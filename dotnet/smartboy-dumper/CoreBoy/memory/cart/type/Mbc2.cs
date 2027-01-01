@@ -9,12 +9,14 @@ namespace CoreBoy.memory.cart.type
         private readonly int[] _cartridge;
         private readonly int[] _ram;
         private readonly IBattery _battery;
+        private readonly int _romBanks;
         private int _selectedRomBank = 1;
         private bool _ramWriteEnabled;
 
         public Mbc2(int[] cartridge, CartridgeType type, IBattery battery, int romBanks)
         {
             _cartridge = cartridge;
+            _romBanks = romBanks;
             _ram = new int[0x0200];
             for (var i = 0; i < _ram.Length; i++)
             {
@@ -29,20 +31,17 @@ namespace CoreBoy.memory.cart.type
 
         public void SetByte(int address, int value)
         {
-            if (address >= 0x0000 && address < 0x2000)
+            if (address >= 0x0000 && address < 0x4000)
             {
                 if ((address & 0x0100) == 0)
                 {
-                    _ramWriteEnabled = (value & 0b1010) != 0;
+                    _ramWriteEnabled = (value & 0b1111) == 0b1010;
                     if (!_ramWriteEnabled)
                     {
                         _battery.SaveRam(_ram);
                     }
                 }
-            }
-            else if (address >= 0x2000 && address < 0x4000)
-            {
-                if ((address & 0x0100) != 0)
+                else
                 {
                     var bank = value & 0b00001111;
                     _selectedRomBank = bank == 0 ? 1 : bank;
@@ -70,15 +69,13 @@ namespace CoreBoy.memory.cart.type
                 return GetRomByte(_selectedRomBank, address - 0x4000);
             }
 
-            if (address >= 0xa000 && address < 0xb000)
+            if (address >= 0xa000 && address < 0xc000 && _ramWriteEnabled)
             {
                 var ramAddress = GetRamAddress(address);
                 if (ramAddress < _ram.Length)
                 {
                     return _ram[ramAddress] | 0xf0;
                 }
-
-                return 0xff;
             }
 
             return 0xff;
@@ -86,7 +83,7 @@ namespace CoreBoy.memory.cart.type
 
         private int GetRomByte(int bank, int address)
         {
-            var cartOffset = bank * 0x4000 + address;
+            var cartOffset = (bank % _romBanks) * 0x4000 + address;
             if (cartOffset < _cartridge.Length)
             {
                 return _cartridge[cartOffset];
@@ -95,7 +92,7 @@ namespace CoreBoy.memory.cart.type
             return 0xff;
         }
 
-        private static int GetRamAddress(int address) => address - 0xa000;
+        private static int GetRamAddress(int address) => (address - 0xa000) % 0x200;
 
         internal void SaveSramState(state.StateWriter writer)
         {

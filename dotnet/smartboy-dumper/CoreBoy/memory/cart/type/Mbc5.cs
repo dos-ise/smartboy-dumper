@@ -6,6 +6,7 @@ namespace CoreBoy.memory.cart.type
 {
     public class Mbc5 : IAddressSpace
     {
+        private readonly int _romBanks;
         private readonly int _ramBanks;
         private readonly int[] _cartridge;
         private readonly int[] _ram;
@@ -17,6 +18,7 @@ namespace CoreBoy.memory.cart.type
         public Mbc5(int[] cartridge, CartridgeType type, IBattery battery, int romBanks, int ramBanks)
         {
             _cartridge = cartridge;
+            _romBanks = romBanks;
             _ramBanks = ramBanks;
             _ram = new int[0x2000 * Math.Max(_ramBanks, 1)];
             for (var i = 0; i < _ram.Length; i++)
@@ -34,7 +36,7 @@ namespace CoreBoy.memory.cart.type
         {
             if (address >= 0x0000 && address < 0x2000)
             {
-                _ramWriteEnabled = (value & 0b1010) != 0;
+                _ramWriteEnabled = (value & 0b1111) == 0b1010;
                 if (!_ramWriteEnabled)
                 {
                     _battery.SaveRam(_ram);
@@ -50,11 +52,7 @@ namespace CoreBoy.memory.cart.type
             }
             else if (address >= 0x4000 && address < 0x6000)
             {
-                var bank = value & 0x0f;
-                if (bank < _ramBanks)
-                {
-                    _selectedRamBank = bank;
-                }
+                _selectedRamBank = (value & 0x0f) % Math.Max(_ramBanks, 1);
             }
             else if (address >= 0xa000 && address < 0xc000 && _ramWriteEnabled)
             {
@@ -94,7 +92,7 @@ namespace CoreBoy.memory.cart.type
 
         private int GetRomByte(int bank, int address)
         {
-            var cartOffset = bank * 0x4000 + address;
+            var cartOffset = (bank % _romBanks) * 0x4000 + address;
             if (cartOffset < _cartridge.Length)
             {
                 return _cartridge[cartOffset];
@@ -131,11 +129,6 @@ namespace CoreBoy.memory.cart.type
         internal void LoadStateContent(state.StateReader reader)
         {
             _selectedRomBank = reader.ReadRange(0x1ff);
-            if (_selectedRomBank == 0)
-            {
-                throw new InvalidDataException(state.SaveStateFormat.DamagedMessage);
-            }
-
             _selectedRamBank = reader.ReadRange(Math.Max(_ramBanks - 1, 0));
             _ramWriteEnabled = reader.ReadBool();
         }

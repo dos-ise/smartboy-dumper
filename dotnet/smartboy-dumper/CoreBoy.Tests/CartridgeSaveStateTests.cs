@@ -93,6 +93,6 @@ public sealed class CartridgeSaveStateTests
         var restored = new Mbc5(new int[0x8000], CartridgeType.ROM_MBC5, new NullBattery(), 2, 0);
         restored.LoadState(new StateReader(writer.ToArray()));
 
-        Assert.Equal(0xff, restored.GetByte(0x4000));
+        Assert.Equal(0x00, restored.GetByte(0x4000));
     }
 }

@@ -21,4 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\CoreBoy\CoreBoy.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Mooneye\mooneye-test-suite.zip" CopyToOutputDirectory="PreserveNewest" Link="Mooneye\mooneye-test-suite.zip" />
+  </ItemGroup>
 </Project>
