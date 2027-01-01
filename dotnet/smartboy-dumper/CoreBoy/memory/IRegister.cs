@@ -5,4 +5,9 @@ namespace CoreBoy.memory
         int Address { get; }
         RegisterType Type { get; }
     }
+
+    internal interface IIndexedRegister : IRegister
+    {
+        int Index { get; set; }
+    }
 }

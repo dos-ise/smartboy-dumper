@@ -1,6 +1,6 @@
 namespace CoreBoy.gpu.phase
 {
-    public class HBlankPhase : IGpuPhase
+    public sealed class HBlankPhase : IGpuPhase
     {
 
         private int _ticks;
@@ -22,6 +22,18 @@ namespace CoreBoy.gpu.phase
         {
             _ticks++;
             return _ticks < 456;
+        }
+
+        public bool TickTo(int ticksInLine, int limit)
+        {
+            if (ticksInLine >= limit)
+            {
+                _ticks = ticksInLine;
+                return false;
+            }
+
+            _ticks = ticksInLine;
+            return true;
         }
 
     }

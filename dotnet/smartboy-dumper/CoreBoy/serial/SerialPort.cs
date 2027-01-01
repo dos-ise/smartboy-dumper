@@ -57,6 +57,7 @@ namespace CoreBoy.serial
             if (++_divider >= _transferTicks)
             {
                 _transferInProgress = false;
+                _sc &= ~0x80;
                 try
                 {
                     _sb = _serialEndpoint.transfer(_sb);
@@ -86,9 +87,15 @@ namespace CoreBoy.serial
             else if (address == 0xff02)
             {
                 _sc = value;
-                if ((_sc & (1 << 7)) != 0)
+                // Bit 0 = clock select: 1 = internal clock, 0 = external (link cable).
+                // Without a link partner an external-clock transfer never completes.
+                if ((_sc & 0x81) == 0x81)
                 {
                     StartTransfer();
+                }
+                else
+                {
+                    _transferInProgress = false;
                 }
             }
         }

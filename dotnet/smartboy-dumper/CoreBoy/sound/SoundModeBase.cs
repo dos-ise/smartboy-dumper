@@ -11,6 +11,19 @@ namespace CoreBoy.sound
         protected LengthCounter Length;
 
         protected int Nr0, Nr1, Nr2, Nr3, Nr4;
+        protected long LazyTicks;
+
+        public virtual bool IsActive => DacEnabled && ChannelEnabled;
+
+        public int SkipTick()
+        {
+            LazyTicks++;
+            return 0;
+        }
+
+        internal virtual void Sync()
+        {
+        }
 
         protected virtual int GetNr0() => Nr0;
         protected virtual int GetNr1() => Nr1;
@@ -32,6 +45,7 @@ namespace CoreBoy.sound
 
         internal virtual void SaveState(state.StateWriter writer)
         {
+            Sync();
             writer.WriteBool(DacEnabled);
             writer.WriteBool(ChannelEnabled);
             writer.WriteByte(Nr0);
@@ -54,6 +68,7 @@ namespace CoreBoy.sound
             Nr3 = reader.ReadByte();
             Nr4 = reader.ReadByte();
             Length.LoadState(reader, false);
+            LazyTicks = 0;
             if (ensureEnd)
             {
                 reader.EnsureEnd();
@@ -63,12 +78,18 @@ namespace CoreBoy.sound
         public abstract int Tick();
         protected abstract void Trigger();
 
-        public bool IsEnabled() => ChannelEnabled && DacEnabled;
+        public bool IsEnabled()
+        {
+            Sync();
+            return ChannelEnabled && DacEnabled;
+        }
+
         public bool IsDacEnabled() => DacEnabled;
         public virtual bool Accepts(int address) => address >= Offset && address < Offset + 5;
 
         public virtual void SetByte(int address, int value)
         {
+            Sync();
             var offset = address - Offset;
 
             switch (offset)
@@ -97,6 +118,7 @@ namespace CoreBoy.sound
 
         public virtual int GetByte(int address)
         {
+            Sync();
             var offset = address - Offset;
 
             return offset switch
@@ -129,7 +151,11 @@ namespace CoreBoy.sound
 
         public abstract void Start();
 
-        public void Stop() => ChannelEnabled = false;
+        public void Stop()
+        {
+            Sync();
+            ChannelEnabled = false;
+        }
 
         protected bool UpdateLength()
         {

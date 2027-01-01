@@ -105,7 +105,7 @@ namespace CoreBoy.gpu
         {
             _sprite = sprite;
             _state = State.ReadSpriteTileId;
-            _spriteTileLine = _r.Get(Ly) + 16 - sprite.GetY();
+            _spriteTileLine = _r.GetFast(GpuRegister.Ly) + 16 - sprite.GetY();
             _spriteOffset = offset;
             _spriteOamIndex = oamIndex;
             _spriteHeight = _lcdc.GetSpriteHeight();
@@ -278,8 +278,13 @@ namespace CoreBoy.gpu
             var effectiveLine = attr.IsYFlip() ? tileHeight - 1 - line : line;
             var tileAddress = signed ? tileDataAddress + ToSigned(tileId) * 0x10 : tileDataAddress + tileId * 0x10;
 
-            var videoRam = (attr.GetBank() == 0 || !_gbc) ? _videoRam0 : _videoRam1;
-            return videoRam.GetByte(tileAddress + effectiveLine * 2 + byteNumber);
+            var address = tileAddress + effectiveLine * 2 + byteNumber;
+            if (attr.GetBank() == 0 || !_gbc)
+            {
+                return _videoRam0.GetByte(address);
+            }
+
+            return _videoRam1.GetByte(address);
         }
 
         public bool SpriteInProgress()
@@ -299,17 +304,18 @@ namespace CoreBoy.gpu
 
         public static int[] Zip(int data1, int data2, bool reverse, int[] pixelLine)
         {
-            for (var i = 7; i >= 0; i--)
+            if (!reverse)
             {
-                var mask = (1 << i);
-                var p = 2 * ((data2 & mask) == 0 ? 0 : 1) + ((data1 & mask) == 0 ? 0 : 1);
-                if (reverse)
+                for (var i = 0; i < 8; i++)
                 {
-                    pixelLine[i] = p;
+                    pixelLine[i] = ((data2 >> (7 - i)) & 1) * 2 + ((data1 >> (7 - i)) & 1);
                 }
-                else
+            }
+            else
+            {
+                for (var i = 0; i < 8; i++)
                 {
-                    pixelLine[7 - i] = p;
+                    pixelLine[i] = ((data2 >> i) & 1) * 2 + ((data1 >> i) & 1);
                 }
             }
 

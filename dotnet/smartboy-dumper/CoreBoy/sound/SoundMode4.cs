@@ -1,6 +1,6 @@
 namespace CoreBoy.sound
 {
-    public class SoundMode4 : SoundModeBase
+    public sealed class SoundMode4 : SoundModeBase
     {
         private int _lastResult;
         private readonly VolumeEnvelope _volumeEnvelope;
@@ -39,6 +39,7 @@ namespace CoreBoy.sound
 
         public override void Start()
         {
+            LazyTicks = 0;
             if (Gbc)
             {
                 Length.Reset();
@@ -47,6 +48,25 @@ namespace CoreBoy.sound
             Length.Start();
             _lfsr.Start();
             _volumeEnvelope.Start();
+        }
+
+        public override bool IsActive => base.IsActive || Length.IsActive || _volumeEnvelope.IsRunning;
+
+        internal override void Sync()
+        {
+            if (LazyTicks == 0)
+            {
+                return;
+            }
+
+            var ticks = LazyTicks;
+            LazyTicks = 0;
+            _volumeEnvelope.Tick(ticks);
+            Length.Tick(ticks);
+            if (Length.Enabled && ChannelEnabled && Length.Length == 0)
+            {
+                ChannelEnabled = false;
+            }
         }
 
 
@@ -59,13 +79,8 @@ namespace CoreBoy.sound
         public override int Tick()
         {
             _volumeEnvelope.Tick();
-
-            if (!UpdateLength())
-            {
-                return 0;
-            }
-
-            if (!DacEnabled)
+            UpdateLength();
+            if (!ChannelEnabled || !DacEnabled)
             {
                 return 0;
             }
@@ -75,7 +90,7 @@ namespace CoreBoy.sound
                 _lastResult = _lfsr.NextBit((Nr3 & (1 << 3)) != 0);
             }
 
-            return _lastResult * _volumeEnvelope.GetVolume();
+            return _lastResult * _volumeEnvelope.CurrentVolume;
         }
 
         protected override void SetNr1(int value)

@@ -48,7 +48,7 @@ namespace CoreBoy.gpu
 
         public void Enqueue8Pixels(int[] pixelLine, TileAttributes tileAttributes)
         {
-            var bgp = _registers.Get(GpuRegister.Bgp);
+            var bgp = _registers.GetFast(GpuRegister.Bgp);
             for (var i = 0; i < 8; i++)
             {
                 Pixels.Enqueue(pixelLine[i]);
@@ -60,7 +60,7 @@ namespace CoreBoy.gpu
         public void SetOverlay(int[] pixelLine, int offset, TileAttributes flags, int oamIndex)
         {
             var priority = flags.IsPriority();
-            var overlayPalette = _registers.Get(flags.GetDmgPalette());
+            var overlayPalette = _registers.GetFast(flags.GetDmgPalette());
 
             for (var j = offset; j < pixelLine.Length; j++)
             {

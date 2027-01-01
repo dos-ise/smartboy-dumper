@@ -3,7 +3,7 @@ using CoreBoy.memory;
 
 namespace CoreBoy.sound
 {
-    public class SoundMode3 : SoundModeBase
+    public sealed class SoundMode3 : SoundModeBase
     {
         private static readonly int[] DmgWave =
         {
@@ -147,6 +147,7 @@ namespace CoreBoy.sound
 
         public override void Start()
         {
+            LazyTicks = 0;
             _i = 0;
             _buffer = 0;
             if (Gbc)
@@ -155,6 +156,25 @@ namespace CoreBoy.sound
             }
 
             Length.Start();
+        }
+
+        public override bool IsActive => (DacEnabled && ChannelEnabled && (Nr0 & (1 << 7)) != 0) || Length.IsActive;
+
+        internal override void Sync()
+        {
+            if (LazyTicks == 0)
+            {
+                return;
+            }
+
+            var ticks = LazyTicks;
+            LazyTicks = 0;
+            _ticksSinceRead = unchecked((int)((long)_ticksSinceRead + ticks));
+            Length.Tick(ticks);
+            if (Length.Enabled && ChannelEnabled && Length.Length == 0)
+            {
+                ChannelEnabled = false;
+            }
         }
 
         protected override void Trigger()
@@ -171,24 +191,13 @@ namespace CoreBoy.sound
         public override int Tick()
         {
             _ticksSinceRead++;
-            if (!UpdateLength())
+            UpdateLength();
+            if (!DacEnabled || !ChannelEnabled || (Nr0 & (1 << 7)) == 0)
             {
                 return 0;
             }
 
-            if (!DacEnabled)
-            {
-                return 0;
-            }
-
-            if ((GetNr0() & (1 << 7)) == 0)
-            {
-                return 0;
-            }
-
-            _freqDivider--;
-
-            if (_freqDivider == 0)
+            if (--_freqDivider == 0)
             {
                 ResetFreqDivider();
                 if (_triggered)
@@ -201,13 +210,13 @@ namespace CoreBoy.sound
                     _lastOutput = GetWaveEntry();
                 }
 
-                _i = (_i + 1) % 32;
+                _i = (_i + 1) & 31;
             }
 
             return _lastOutput;
         }
 
-        private int GetVolume() => (GetNr2() >> 5) & 0b11;
+        private int GetVolume() => (Nr2 >> 5) & 0b11;
 
         private int GetWaveEntry()
         {

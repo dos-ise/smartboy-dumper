@@ -3,7 +3,7 @@ using CoreBoy.memory;
 
 namespace CoreBoy.gpu
 {
-    public class GpuRegister : IRegister
+    public class GpuRegister : IRegister, IIndexedRegister
     {
         public static GpuRegister Stat = new GpuRegister(0xff41, RegisterType.RW);
         public static GpuRegister Scy = new GpuRegister(0xff42, RegisterType.RW);
@@ -17,6 +17,8 @@ namespace CoreBoy.gpu
         public static GpuRegister Wx = new GpuRegister(0xff4b, RegisterType.RW);
         public static GpuRegister Vbk = new GpuRegister(0xff4f, RegisterType.W);
 
+        private int _index;
+
         public int Address { get; }
         public RegisterType Type { get; }
 
@@ -24,6 +26,12 @@ namespace CoreBoy.gpu
         {
             Address = address;
             Type = type;
+        }
+
+        int IIndexedRegister.Index
+        {
+            get => _index;
+            set => _index = value;
         }
         
         public static IEnumerable<IRegister> Values()
