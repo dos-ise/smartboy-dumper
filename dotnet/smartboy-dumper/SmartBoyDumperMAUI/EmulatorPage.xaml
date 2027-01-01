@@ -3,55 +3,62 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:SmartBoyDumperMAUI"
              x:Class="SmartBoyDumperMAUI.EmulatorPage"
-             BackgroundColor="#C0C0C0"
+             BackgroundColor="#C4C2BA"
              NavigationPage.HasNavigationBar="False"
              SafeAreaEdges="None">
 
     <ContentPage.Resources>
+        <!-- Schwarzes Kreuz-Steuerkreuz des klassischen Game Boy. -->
         <Style x:Key="PadButtonStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="#444444" />
-            <Setter Property="TextColor" Value="#F2F2F2" />
-            <Setter Property="FontSize" Value="22" />
+            <Setter Property="BackgroundColor" Value="#2B2B2B" />
+            <Setter Property="TextColor" Value="#7C7C7C" />
+            <Setter Property="FontSize" Value="16" />
             <Setter Property="FontAttributes" Value="Bold" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="WidthRequest" Value="64" />
-            <Setter Property="HeightRequest" Value="56" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="WidthRequest" Value="52" />
+            <Setter Property="HeightRequest" Value="52" />
             <Setter Property="Padding" Value="0" />
+            <Setter Property="MinimumHeightRequest" Value="0" />
+            <Setter Property="MinimumWidthRequest" Value="0" />
         </Style>
+        <!-- Runde, magenta A-/B-Tasten. -->
         <Style x:Key="ActionButtonStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="#B83858" />
-            <Setter Property="TextColor" Value="White" />
+            <Setter Property="BackgroundColor" Value="#9B1B4E" />
+            <Setter Property="TextColor" Value="#FFD9E4" />
             <Setter Property="FontSize" Value="18" />
             <Setter Property="FontAttributes" Value="Bold" />
-            <Setter Property="CornerRadius" Value="28" />
-            <Setter Property="WidthRequest" Value="56" />
-            <Setter Property="HeightRequest" Value="56" />
+            <Setter Property="CornerRadius" Value="30" />
+            <Setter Property="WidthRequest" Value="60" />
+            <Setter Property="HeightRequest" Value="60" />
             <Setter Property="Padding" Value="0" />
+            <Setter Property="MinimumHeightRequest" Value="0" />
+            <Setter Property="MinimumWidthRequest" Value="0" />
         </Style>
+        <!-- Graue Pillen fuer Select/Start. -->
         <Style x:Key="SystemButtonStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="#555555" />
-            <Setter Property="TextColor" Value="#F2F2F2" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="14,6" />
-            <Setter Property="HeightRequest" Value="40" />
+            <Setter Property="BackgroundColor" Value="#7A7A78" />
+            <Setter Property="TextColor" Value="#2A2A2A" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="CornerRadius" Value="15" />
+            <Setter Property="WidthRequest" Value="78" />
+            <Setter Property="HeightRequest" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinimumHeightRequest" Value="0" />
+            <Setter Property="MinimumWidthRequest" Value="0" />
         </Style>
     </ContentPage.Resources>
 
     <Grid RowDefinitions="*,*" SafeAreaEdges="None">
 
-        <!-- Das Spielbild beginnt ganz oben am Screen-Rand und läuft
-             Edge-to-Edge; die untere Hälfte wird vom Hyperkin SmartBoy
-             physisch verdeckt. -->
-        <GraphicsView x:Name="Screen" Grid.Row="0" />
+        <!-- Zeichnet das komplette DMG-Gehäuse (Linse, Schriftzug,
+             Lautsprecher-Schlitze) hinter allen Overlays; die untere Hälfte
+             wird vom Hyperkin SmartBoy physisch verdeckt. -->
+        <GraphicsView x:Name="Screen" Grid.Row="0" Grid.RowSpan="2" ZIndex="0" />
 
-        <!-- Status-Overlay; nimmt keinen Platz weg,
-             damit das Spielbild den oberen sichtbaren Bereich füllt. -->
-        <VerticalStackLayout Grid.Row="0" VerticalOptions="Start" HorizontalOptions="End"
-                             Margin="12" Spacing="8">
-            <Label x:Name="StatusLabel" Text="Running" FontSize="11"
-                   TextColor="#F2F2F2" HorizontalOptions="End" />
-        </VerticalStackLayout>
+        <!-- Status bleibt unsichtbar, damit das Spielbild sauber wirkt;
+             der Text wird weiterhin vom Code-Behind aktualisiert. -->
+        <Label x:Name="StatusLabel" Text="Running" IsVisible="False" />
 
         <!-- Button unten mittig: beschriftete Pill, öffnet/schließt das
              ROM-Menü oben. Label/Farbe wechselt über RomMenuView. -->
@@ -76,39 +83,41 @@
                          ZIndex="40" />
 
         <!-- On-Screen-Steuerung als Fallback, falls die physischen
-             SmartBoy-Tasten nicht funktionieren. -->
-        <VerticalStackLayout Grid.Row="1" Spacing="14" Padding="16,8,16,12">
+             SmartBoy-Tasten nicht funktionieren; angeordnet wie beim
+             Original: Kreuz-Steuerkreuz links, A/B schräg rechts. -->
+        <VerticalStackLayout Grid.Row="1" Spacing="14" Padding="16,36,16,80">
 
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                 <!-- D-Pad -->
-                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,Auto"
-                      ColumnDefinitions="Auto,Auto,Auto"
-                      HorizontalOptions="Center" VerticalOptions="Center" RowSpacing="4" ColumnSpacing="4">
+                <Grid Grid.Column="0" HorizontalOptions="Start" VerticalOptions="Center"
+                      RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,Auto,Auto"
+                      RowSpacing="0" ColumnSpacing="0">
                     <Button x:Name="BtnUp" Grid.Row="0" Grid.Column="1" Text="▲"
                             Style="{StaticResource PadButtonStyle}" />
                     <Button x:Name="BtnLeft" Grid.Row="1" Grid.Column="0" Text="◀"
                             Style="{StaticResource PadButtonStyle}" />
+                    <Border Grid.Row="1" Grid.Column="1" BackgroundColor="#2B2B2B"
+                            StrokeThickness="0" WidthRequest="52" HeightRequest="52" />
                     <Button x:Name="BtnRight" Grid.Row="1" Grid.Column="2" Text="▶"
                             Style="{StaticResource PadButtonStyle}" />
                     <Button x:Name="BtnDown" Grid.Row="2" Grid.Column="1" Text="▼"
                             Style="{StaticResource PadButtonStyle}" />
                 </Grid>
 
-                <!-- A / B -->
-                <VerticalStackLayout Grid.Column="1" HorizontalOptions="Center"
-                                     VerticalOptions="Center" Spacing="10">
-                    <HorizontalStackLayout Spacing="12" HorizontalOptions="Center">
-                        <Button x:Name="BtnB" Text="B" Style="{StaticResource ActionButtonStyle}" />
-                        <Button x:Name="BtnA" Text="A" Style="{StaticResource ActionButtonStyle}" />
-                    </HorizontalStackLayout>
-                    <Label Text="A / B" FontSize="11" TextColor="#555555"
-                           HorizontalOptions="Center" />
-                </VerticalStackLayout>
+                <!-- A / B schräg versetzt -->
+                <Grid Grid.Column="1" HorizontalOptions="End" VerticalOptions="Center"
+                      RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,Auto"
+                      RowSpacing="4" ColumnSpacing="8">
+                    <Button x:Name="BtnA" Grid.Row="0" Grid.Column="1" Text="A"
+                            Style="{StaticResource ActionButtonStyle}" />
+                    <Button x:Name="BtnB" Grid.Row="1" Grid.Column="0" Text="B"
+                            Style="{StaticResource ActionButtonStyle}" />
+                </Grid>
             </Grid>
 
-            <HorizontalStackLayout Spacing="12" HorizontalOptions="Center">
-                <Button x:Name="BtnSelect" Text="Select" Style="{StaticResource SystemButtonStyle}" />
-                <Button x:Name="BtnStart" Text="Start" Style="{StaticResource SystemButtonStyle}" />
+            <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                <Button x:Name="BtnSelect" Text="SELECT" Style="{StaticResource SystemButtonStyle}" />
+                <Button x:Name="BtnStart" Text="START" Style="{StaticResource SystemButtonStyle}" />
             </HorizontalStackLayout>
 
         </VerticalStackLayout>
